@@ -81,6 +81,7 @@
 <nav id="nav">
   <button data-tab="dashboard" class="active">Dashboard</button>
   <button data-tab="sales">Sales</button>
+  <button data-tab="bookings">Bookings</button>
   <button data-tab="expenses">Expenses</button>
   <button data-tab="items">Price list</button>
   <button data-tab="employees">Employees</button>
@@ -127,6 +128,56 @@
 </section>
 
 <!-- EXPENSES -->
+<section id="tab-bookings" class="hidden">
+  <div class="card">
+    <h2>New booking / order with down payment</h2>
+    <form id="bkForm" class="form">
+      <label style="grid-column:span 2">Item from price list<select name="item" class="itemPick" data-type="sale"></select></label>
+      <label style="grid-column:span 2">Guest / customer name<input name="guest" required></label>
+      <label>Contact no.<input name="contact"></label>
+      <label>Category<select name="category" id="bkCat"></select></label>
+      <label style="grid-column:span 2">Description<input name="desc" required placeholder="e.g. Room 1 – Deluxe / Event package"></label>
+      <label>Check-in / date<input type="date" name="checkin" required></label>
+      <label>Check-out<input type="date" name="checkout"></label>
+      <label>Qty / nights<input type="number" name="qty" min="0" step="any" value="1" required></label>
+      <label>Rate<input type="number" name="rate" min="0" step="any" required></label>
+      <label>Total amount<input type="number" name="total" min="0" step="any" required></label>
+      <label>Required down payment<input type="number" name="dpRequired" min="0" step="any" required><span class="muted" id="bkDpHint" style="font-size:11px"></span></label>
+      <label>Down payment received now<input type="number" name="dpAmount" min="0" step="any" value="0"></label>
+      <label>Down payment paid via<select name="dpMethod" class="payMethods"></select></label>
+      <label>Reference no. (optional)<input name="dpRef" placeholder="e.g. GCash / bank ref"></label>
+      <label style="grid-column:span 2">Note<input name="note"></label>
+      <button class="btn">Save booking</button>
+    </form>
+  </div>
+  <div class="card hidden" id="payPanel">
+    <div class="row"><h2 style="margin:0">Receive payment</h2><div class="spacer"></div><button type="button" class="btn ghost sm" id="payClose">Close</button></div>
+    <div id="paySummary" style="margin:12px 0"></div>
+    <form id="splitForm">
+      <div class="row" style="align-items:end;margin-bottom:10px">
+        <label>Payment date<input type="date" name="date" required></label>
+        <span class="muted" style="font-size:13px">Split the payment across several methods if the guest pays part in cash and part by transfer.</span>
+      </div>
+      <div id="splitRows"></div>
+      <div class="row" style="margin-top:10px">
+        <button type="button" class="btn ghost sm" id="addSplit">+ Add another payment method</button>
+        <div class="spacer"></div>
+        <span id="splitTotals" style="font-variant-numeric:tabular-nums"></span>
+      </div>
+      <div class="row" style="margin-top:12px"><button class="btn" id="splitSave">Record payment</button></div>
+    </form>
+    <div id="payHistory" style="margin-top:16px"></div>
+  </div>
+  <div class="card">
+    <div class="row">
+      <h2 style="margin:0">Bookings</h2><div class="spacer"></div>
+      <select id="bkFilter" style="width:auto"><option value="open">With balance</option><option value="paid">Fully paid</option><option value="cancelled">Cancelled</option><option value="all">All</option></select>
+      <input id="bkSearch" placeholder="Search guest or item…" style="max-width:220px">
+    </div>
+    <div id="bkTable" style="margin-top:12px"></div>
+  </div>
+</section>
+
 <section id="tab-expenses" class="hidden">
   <div class="card">
     <h2>Add expense</h2>
@@ -260,6 +311,7 @@
       <label style="grid-column:1/-1">Sales categories (comma separated)<input name="saleCats"></label>
       <label style="grid-column:1/-1">Expense categories (comma separated)<input name="expCats"></label>
       <label style="grid-column:1/-1">Payment methods (comma separated)<input name="methods"></label>
+      <label>Required down payment for bookings (% of total)<input type="number" name="dpPercent" min="0" max="100" step="any"></label>
       <button class="btn">Save settings</button>
     </form>
   </div>
@@ -298,12 +350,12 @@ const defaults = {
   settings:{ biz:DEFAULT_BIZ, cur:'₱',
     saleCats:['Room','Breakfast','Food & Drinks','Laundry','Tours / Transport','Other'],
     expCats:['Food Supplies','Housekeeping Supplies','Utilities','Repairs & Maintenance','Salaries','Cash Advance','Rent','Transportation','Other'],
-    methods:['Cash','GCash','Card','Bank Transfer'] },
-  sales:[], expenses:[], employees:[], payroll:[], advances:[], items:[]
+    methods:['Cash','Fund Transfer','GCash','Card','Others'], dpPercent:50 },
+  sales:[], expenses:[], employees:[], payroll:[], advances:[], items:[], bookings:[]
 };
 let db = load();
 function load(){ try{ const d=JSON.parse(localStorage.getItem(KEY)); if(d&&d.settings) return upgrade(d); }catch(e){} return structuredClone(defaults); }
-function upgrade(d){ const o={...structuredClone(defaults),...d}; if(!o.settings.biz||['My B&B','Jila SmallVille'].includes(o.settings.biz)) o.settings.biz=DEFAULT_BIZ; o.advances=o.advances||[]; o.items=o.items||[]; if(!o.settings.expCats.includes('Cash Advance')) o.settings.expCats.push('Cash Advance'); return o; }
+function upgrade(d){ const o={...structuredClone(defaults),...d}; if(!o.settings.biz||['My B&B','Jila SmallVille'].includes(o.settings.biz)) o.settings.biz=DEFAULT_BIZ; o.advances=o.advances||[]; o.items=o.items||[]; o.bookings=o.bookings||[]; upgradeSettings(o.settings); if(!o.settings.expCats.includes('Cash Advance')) o.settings.expCats.push('Cash Advance'); return o; }
 function save(){ localStorage.setItem(KEY, JSON.stringify(db)); }
 const money = n => { const v=r2(n); return (v<0?'-':'')+db.settings.cur+Math.abs(v).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}); };
 function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),1800); }
@@ -362,7 +414,7 @@ function renderSales(){
   $('#salesTotal').textContent = list.length+' item(s) · '+money(sumSales(workDate));
   $('#salesTable').innerHTML = !list.length?'<div class="empty">No sales recorded for this date.</div>':
    `<table><thead><tr><th>Category</th><th>Description</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Total</th><th>Payment</th><th></th></tr></thead><tbody>${
-   list.map(s=>`<tr><td><span class="pill">${esc(s.category)}</span></td><td>${esc(s.desc)}</td><td class="num">${s.qty}</td><td class="num">${money(s.price)}</td><td class="num"><b>${money(saleTotal(s))}</b></td><td>${esc(s.method)}</td><td class="num"><button class="btn danger sm" data-del-sale="${s.id}">Delete</button></td></tr>`).join('')}</tbody></table>`;
+   list.map(s=>`<tr><td><span class="pill">${esc(s.category)}</span></td><td>${esc(s.desc)}${s.booking_id?' <span class="muted">(booking)</span>':''}</td><td class="num">${s.qty}</td><td class="num">${money(s.price)}</td><td class="num"><b>${money(saleTotal(s))}</b></td><td>${esc(s.method)}</td><td class="num"><button class="btn danger sm" data-del-sale="${s.id}">Delete</button></td></tr>`).join('')}</tbody></table>`;
 }
 
 // Expenses
@@ -563,10 +615,10 @@ function download(name, text, type){ const u=URL.createObjectURL(new Blob([text]
 
 // Settings
 const setForm=$('#setForm');
-function renderSettings(){ const s=db.settings; setForm.biz.value=s.biz; setForm.cur.value=s.cur; setForm.saleCats.value=s.saleCats.join(', '); setForm.expCats.value=s.expCats.join(', '); setForm.methods.value=s.methods.join(', '); }
+function renderSettings(){ const s=db.settings; setForm.dpPercent.value=s.dpPercent??50; setForm.biz.value=s.biz; setForm.cur.value=s.cur; setForm.saleCats.value=s.saleCats.join(', '); setForm.expCats.value=s.expCats.join(', '); setForm.methods.value=s.methods.join(', '); }
 const splitList = v => [...new Set(v.split(',').map(x=>x.trim()).filter(Boolean))];
 setForm.addEventListener('submit', e => { e.preventDefault();
-  db.settings={biz:setForm.biz.value.trim()||DEFAULT_BIZ,cur:setForm.cur.value||'₱',saleCats:splitList(setForm.saleCats.value),expCats:splitList(setForm.expCats.value),methods:splitList(setForm.methods.value)};
+  db.settings={biz:setForm.biz.value.trim()||DEFAULT_BIZ,cur:setForm.cur.value||'₱',saleCats:splitList(setForm.saleCats.value),expCats:splitList(setForm.expCats.value),methods:splitList(setForm.methods.value),dpPercent:Math.min(100,Math.max(0,+setForm.dpPercent.value||0))};
   ['Salaries','Cash Advance'].forEach(c=>{ if(!db.settings.expCats.includes(c)) db.settings.expCats.push(c); });
   ['saleCats','expCats','methods'].forEach(k=>{ if(!db.settings[k].length) db.settings[k]=[...defaults.settings[k]]; });
   save(); toast('Settings saved'); renderAll(); });
@@ -621,12 +673,148 @@ function applyItem(form, priceField){
 $('#saleForm').item.addEventListener('change', ()=>applyItem($('#saleForm'),'price'));
 $('#expForm').item.addEventListener('change', ()=>applyItem($('#expForm'),'amount'));
 
+// ---- Bookings: down payment + split final payment ----
+// Each payment is stored as a normal sale (with booking_id), so daily reports and
+// "Sales by payment method" automatically show the money received that day.
+function upgradeSettings(st){
+  if(st.dpPercent==null) st.dpPercent=50;
+  ['Fund Transfer','Others'].forEach(m=>{ if(!st.methods.includes(m)) st.methods.push(m); });
+}
+// Apply a list of changes: ['put', table, row] or ['del', table, id]
+function commit(ops, msg){
+  ops.forEach(([op,t,x])=>{ if(op==='put'){ const i=db[t].findIndex(r=>r.id===x.id); if(i>=0) db[t][i]=x; else db[t].push(x); }
+    else if(op==='del'){ db[t]=db[t].filter(r=>r.id!==x); if(t==='bookings') db.sales=db.sales.filter(r=>r.booking_id!==x); } });
+  save(); renderAll(); if(msg) toast(msg); return Promise.resolve(); }
+const bkForm=$('#bkForm'), splitForm=$('#splitForm');
+const PAYLBL={down:'Down payment',partial:'Partial payment',final:'Final payment'};
+function bkPayments(id){ return db.sales.filter(s=>s.booking_id===id).sort((a,b)=>a.date.localeCompare(b.date)); }
+function bkStatus(b){
+  const paid=r2(bkPayments(b.id).reduce((t,s)=>t+saleTotal(s),0)), balance=r2(b.total-paid);
+  let code, label;
+  if(b.status==='cancelled'){ code='cancelled'; label='Cancelled'; }
+  else if(balance<=0){ code='paid'; label='Fully paid'; }
+  else if(paid>=b.dp_required && paid>0){ code='open'; label='Down payment paid'; }
+  else if(b.dp_required<=0){ code='open'; label='No down payment needed'; }
+  else { code='open'; label='Awaiting down payment'; }
+  return {paid,balance,code,label};
+}
+function bkPill(st){ const c={'Fully paid':'background:#e3f4ea;color:var(--good)','Cancelled':'background:#eee;color:#666','Awaiting down payment':'background:#fdecea;color:var(--bad)'}[st.label]||'';
+  return `<span class="pill" style="${c}">${st.label}</span>`; }
+function bkRecalc(src){
+  const f=bkForm;
+  if(src==='dates' && f.checkin.value && f.checkout.value){ const n=Math.round((parseISO(f.checkout.value)-parseISO(f.checkin.value))/864e5); if(n>0) f.qty.value=n; }
+  if(['dates','qty','rate','item'].includes(src)) f.total.value=r2((+f.qty.value||0)*(+f.rate.value||0))||'';
+  if(src!=='dpRequired' && src!=='dpAmount'){ f.dpRequired.value=r2((+f.total.value||0)*(db.settings.dpPercent??50)/100); }
+  if(src!=='dpAmount') f.dpAmount.value=f.dpRequired.value;
+  $('#bkDpHint').textContent=`${db.settings.dpPercent??50}% of total (change in Settings)`;
+}
+bkForm.addEventListener('input', e=>{ const n=e.target.name; bkRecalc(n==='checkin'||n==='checkout'?'dates':n); });
+bkForm.item.addEventListener('change', ()=>{ const it=db.items.find(x=>x.id===bkForm.item.value); if(!it) return;
+  const sel=bkForm.category; if(![...sel.options].some(o=>o.value===it.category)) sel.add(new Option(it.category,it.category));
+  sel.value=it.category; bkForm.desc.value=it.name; bkForm.rate.value=it.price; bkRecalc('item'); });
+bkForm.addEventListener('submit', e=>{ e.preventDefault(); const f=bkForm;
+  const total=r2(+f.total.value), dpReq=r2(+f.dpRequired.value), dp=r2(+f.dpAmount.value||0);
+  if(total<=0){ toast('Enter the total amount'); return; }
+  if(dpReq>total){ toast('Down payment can\'t be more than the total'); return; }
+  if(dp>total){ toast('Payment is more than the total'); return; }
+  if(dp<dpReq && !confirm(`The required down payment is ${money(dpReq)} but only ${money(dp)} was received. Save the booking as "Awaiting down payment"?`)) return;
+  const b={id:uid(),guest:f.guest.value.trim(),contact:f.contact.value.trim(),category:f.category.value,desc:f.desc.value.trim(),checkin:f.checkin.value,checkout:f.checkout.value||'',
+    qty:+f.qty.value||0,rate:+f.rate.value||0,total,dp_required:dpReq,status:'active',note:f.note.value.trim(),created:today()};
+  const ops=[['put','bookings',b]];
+  if(dp>0) ops.push(['put','sales',bkSaleRow(b,dp,f.dpMethod.value,workDate,dp>=total?'final':'down',f.dpRef.value.trim())]);
+  const keepDate=f.checkin.value; f.reset(); f.checkin.value=keepDate; f.qty.value=1; f.dpAmount.value=0;
+  commit(ops,'Booking saved');
+});
+function bkSaleRow(b,amount,method,date,type,ref){
+  return {id:uid(),date,category:b.category,desc:`${PAYLBL[type]}: ${b.desc} – ${b.guest}${ref?' (ref '+ref+')':''}`,qty:1,price:r2(amount),method,booking_id:b.id,pay_type:type};
+}
+// --- payment panel ---
+let payBk=null;
+function openPay(id){ payBk=id; $('#payPanel').classList.remove('hidden'); splitForm.date.value=workDate; $('#splitRows').innerHTML=''; addSplitRow(); renderPayPanel(true); $('#payPanel').scrollIntoView({behavior:'smooth',block:'start'}); }
+$('#payClose').onclick=()=>{ payBk=null; $('#payPanel').classList.add('hidden'); };
+function addSplitRow(method, amount){
+  const d=document.createElement('div'); d.className='row splitRow'; d.style.marginBottom='8px';
+  d.innerHTML=`<select class="spMethod" style="max-width:220px">${db.settings.methods.map(m=>`<option>${esc(m)}</option>`).join('')}</select>
+    <input class="spAmount" type="number" min="0" step="any" placeholder="Amount" style="max-width:180px">
+    <input class="spRef" placeholder="Reference no. (optional)" style="max-width:220px">
+    <button type="button" class="btn danger sm spDel">Remove</button>`;
+  if(method) d.querySelector('.spMethod').value=method; if(amount!=null) d.querySelector('.spAmount').value=amount;
+  $('#splitRows').appendChild(d); updateSplitTotals(); return d;
+}
+$('#addSplit').onclick=()=>{ const b=db.bookings.find(x=>x.id===payBk); const rest=r2(bkStatus(b).balance-splitSum()); const used=$$('.spMethod').map(s=>s.value);
+  const next=db.settings.methods.find(m=>!used.includes(m)); addSplitRow(next, rest>0?rest:''); };
+$('#splitRows').addEventListener('click', e=>{ if(e.target.classList.contains('spDel')){ e.target.closest('.splitRow').remove(); updateSplitTotals(); } });
+$('#splitRows').addEventListener('input', updateSplitTotals);
+function splitSum(){ return r2($$('.spAmount').reduce((t,i)=>t+(+i.value||0),0)); }
+function updateSplitTotals(){ const b=db.bookings.find(x=>x.id===payBk); if(!b) return; const bal=bkStatus(b).balance, sum=splitSum(), rem=r2(bal-sum);
+  $('#splitTotals').innerHTML=`Entered <b>${money(sum)}</b> · Balance after this: <b class="${rem>0?'neg':rem<0?'neg':'pos'}">${rem<0?'overpaid '+money(-rem):money(rem)}</b>`;
+  $$('.spDel').forEach(btn=>btn.style.visibility=$$('.splitRow').length>1?'visible':'hidden'); }
+function renderPayPanel(prefill){
+  const b=db.bookings.find(x=>x.id===payBk); if(!b){ $('#payPanel').classList.add('hidden'); return; }
+  const st=bkStatus(b);
+  if(prefill){ const first=$('.spAmount'); if(first) first.value=st.balance>0?st.balance:''; }
+  $('#paySummary').innerHTML=`<div style="font-size:16px"><b>${esc(b.guest)}</b> <span class="muted">${esc(b.contact||'')}</span> ${bkPill(st)}</div>
+    <div class="muted" style="font-size:13px">${esc(b.desc)} · ${b.checkin?fmtDate(b.checkin):''}${b.checkout?' to '+fmtDate(b.checkout):''}</div>
+    <div class="grid g4" style="margin-top:10px">
+      <div class="stat"><div class="k">Total</div><div class="v" style="font-size:18px">${money(b.total)}</div></div>
+      <div class="stat"><div class="k">Required down payment</div><div class="v" style="font-size:18px">${money(b.dp_required)}</div></div>
+      <div class="stat"><div class="k">Paid so far</div><div class="v" style="font-size:18px">${money(st.paid)}</div></div>
+      <div class="stat"><div class="k">Balance</div><div class="v ${st.balance>0?'neg':'pos'}" style="font-size:18px">${money(st.balance)}</div></div></div>`;
+  $('#splitSave').disabled = b.status==='cancelled' || st.balance<=0;
+  $('#splitForm').style.display = (b.status==='cancelled'||st.balance<=0)?'none':'';
+  const pays=bkPayments(b.id);
+  $('#payHistory').innerHTML = !pays.length?'<div class="muted">No payments yet.</div>':`<h3 style="font-size:14px">Payments received</h3><table><thead><tr><th>Date</th><th>Type</th><th>Method</th><th>Details</th><th class="num">Amount</th><th></th></tr></thead><tbody>${
+    pays.map(s=>`<tr><td>${s.date}</td><td>${PAYLBL[s.pay_type]||'Payment'}</td><td>${esc(s.method)}</td><td class="muted" style="font-size:12px">${esc(s.desc)}</td><td class="num"><b>${money(saleTotal(s))}</b></td><td class="num"><button class="btn danger sm admin-only" data-del-sale="${s.id}">Delete</button></td></tr>`).join('')}</tbody>
+    <tfoot><tr><td colspan="4">Total paid</td><td class="num">${money(st.paid)}</td><td></td></tr></tfoot></table>`;
+  updateSplitTotals();
+}
+splitForm.addEventListener('submit', e=>{ e.preventDefault(); const b=db.bookings.find(x=>x.id===payBk); if(!b) return;
+  const st=bkStatus(b);
+  const lines=$$('.splitRow').map(r=>({method:r.querySelector('.spMethod').value,amount:r2(+r.querySelector('.spAmount').value||0),ref:r.querySelector('.spRef').value.trim()})).filter(l=>l.amount>0);
+  if(!lines.length){ toast('Enter an amount'); return; }
+  const sum=r2(lines.reduce((t,l)=>t+l.amount,0));
+  if(sum>st.balance && !confirm(`This is ${money(sum-st.balance)} more than the balance of ${money(st.balance)}. Record it anyway?`)) return;
+  const type = st.paid+sum>=b.total ? 'final' : (st.paid<b.dp_required ? 'down' : 'partial');
+  const date=splitForm.date.value||workDate;
+  const ops=lines.map(l=>['put','sales',bkSaleRow(b,l.amount,l.method,date,type,l.ref)]);
+  $('#splitRows').innerHTML=''; addSplitRow();
+  commit(ops, lines.length>1?`Payment recorded (${lines.length} methods)`:'Payment recorded').then(()=>renderPayPanel(true));
+});
+// --- list ---
+$('#bkFilter').onchange=renderBookings; $('#bkSearch').oninput=renderBookings;
+function renderBookings(){
+  fillSelect($('#bkCat'),db.settings.saleCats,true);
+  if(!bkForm.checkin.value) bkForm.checkin.value=workDate;
+  if(!$('#bkDpHint').textContent) bkRecalc('init');
+  const flt=$('#bkFilter').value, q=$('#bkSearch').value.trim().toLowerCase();
+  const rows=db.bookings.map(b=>({b,st:bkStatus(b)}))
+    .filter(({b,st})=>(flt==='all'||st.code===flt) && (!q||(b.guest+' '+b.desc+' '+(b.contact||'')).toLowerCase().includes(q)))
+    .sort((x,y)=>(y.b.checkin||'').localeCompare(x.b.checkin||''));
+  const tot=rows.reduce((t,{st})=>t+Math.max(0,st.code==='cancelled'?0:st.balance),0);
+  $('#bkTable').innerHTML = !rows.length?'<div class="empty">No bookings here.</div>':
+   `<table><thead><tr><th>Guest</th><th>Stay / date</th><th>Item</th><th class="num">Total</th><th class="num">Paid</th><th class="num">Balance</th><th>Status</th><th></th></tr></thead><tbody>${
+   rows.map(({b,st})=>`<tr><td><b>${esc(b.guest)}</b><div class="muted" style="font-size:12px">${esc(b.contact||'')}</div></td><td>${b.checkin||''}${b.checkout?' → '+b.checkout:''}</td><td>${esc(b.desc)}</td>
+     <td class="num">${money(b.total)}</td><td class="num">${money(st.paid)}</td><td class="num"><b class="${st.balance>0&&st.code!=='cancelled'?'neg':''}">${money(st.balance)}</b></td><td>${bkPill(st)}</td>
+     <td class="num" style="white-space:nowrap"><button class="btn sm" data-pay-bk="${b.id}">${st.balance>0&&st.code!=='cancelled'?'Receive payment':'View'}</button>
+     ${st.code==='open'?`<button class="btn ghost sm" data-cancel-bk="${b.id}">Cancel</button>`:''}
+     <button class="btn danger sm admin-only" data-del-bk="${b.id}">Delete</button></td></tr>`).join('')}</tbody>
+     ${flt==='open'?`<tfoot><tr><td colspan="5">Total outstanding</td><td class="num">${money(tot)}</td><td colspan="2"></td></tr></tfoot>`:''}</table>`;
+  if(payBk) renderPayPanel(false);
+}
+document.addEventListener('click', e=>{ const t=e.target;
+  if(t.dataset.payBk) openPay(t.dataset.payBk);
+  if(t.dataset.cancelBk){ const b=db.bookings.find(x=>x.id===t.dataset.cancelBk);
+    if(confirm(`Cancel the booking of ${b.guest}? Payments already received (${money(bkStatus(b).paid)}) stay recorded as sales (e.g. a non-refundable down payment).`)) commit([['put','bookings',{...b,status:'cancelled'}]],'Booking cancelled'); }
+  if(t.dataset.delBk){ const b=db.bookings.find(x=>x.id===t.dataset.delBk);
+    if(confirm(`Delete the booking of ${b.guest} AND its ${bkPayments(b.id).length} payment record(s)? Use Cancel instead if the guest paid and didn't show up.`)){ if(payBk===b.id) $('#payClose').click(); commit([['del','bookings',b.id]],'Booking deleted'); } }
+});
+
 function renderAll(){
   $('#bizName').textContent=db.settings.biz; document.title=db.settings.biz+' · Sales & Expenses';
   fillSelect($('#saleCat'),db.settings.saleCats,true); fillSelect($('#expCat'),db.settings.expCats,true);
   $$('.payMethods').forEach(s=>fillSelect(s,db.settings.methods,true));
   syncDates();
-  renderDashboard(); renderSales(); renderExpenses(); renderEmployees(); renderPayroll(); fillItemPickers(); renderItems(); renderReport(); renderSettings();
+  renderDashboard(); renderSales(); renderBookings(); renderExpenses(); renderEmployees(); renderPayroll(); fillItemPickers(); renderItems(); renderReport(); renderSettings();
 }
 renderAll();
 })();
