@@ -117,7 +117,8 @@
       <label style="grid-column:span 2">Description<input name="desc" placeholder="e.g. Room 3, 2 nights / Breakfast x2"></label>
       <label>Qty<input type="number" name="qty" min="0" step="any" value="1" required></label>
       <label>Unit price<input type="number" name="price" min="0" step="any" required></label>
-      <label>Payment<select name="method" class="payMethods"></select></label>
+      <label>Payment<select name="method" class="payMethods" id="saleMethod"></select></label>
+      <label id="chargeWrap" class="hidden" style="grid-column:span 2">Charge to guest (pay at check-out)<select name="booking" id="chargeBk"></select></label>
       <button class="btn">Add sale</button>
     </form>
   </div>
@@ -351,11 +352,11 @@ const defaults = {
     saleCats:['Room','Breakfast','Food & Drinks','Laundry','Tours / Transport','Other'],
     expCats:['Food Supplies','Housekeeping Supplies','Utilities','Repairs & Maintenance','Salaries','Cash Advance','Rent','Transportation','Other'],
     methods:['Cash','Fund Transfer','GCash','Card','Others'], dpPercent:50 },
-  sales:[], expenses:[], employees:[], payroll:[], advances:[], items:[], bookings:[]
+  sales:[], expenses:[], employees:[], payroll:[], advances:[], items:[], bookings:[], settlements:[]
 };
 let db = load();
 function load(){ try{ const d=JSON.parse(localStorage.getItem(KEY)); if(d&&d.settings) return upgrade(d); }catch(e){} return structuredClone(defaults); }
-function upgrade(d){ const o={...structuredClone(defaults),...d}; if(!o.settings.biz||['My B&B','Jila SmallVille'].includes(o.settings.biz)) o.settings.biz=DEFAULT_BIZ; o.advances=o.advances||[]; o.items=o.items||[]; o.bookings=o.bookings||[]; upgradeSettings(o.settings); if(!o.settings.expCats.includes('Cash Advance')) o.settings.expCats.push('Cash Advance'); return o; }
+function upgrade(d){ const o={...structuredClone(defaults),...d}; if(!o.settings.biz||['My B&B','Jila SmallVille'].includes(o.settings.biz)) o.settings.biz=DEFAULT_BIZ; o.advances=o.advances||[]; o.items=o.items||[]; o.bookings=o.bookings||[]; o.settlements=o.settlements||[]; upgradeSettings(o.settings); if(!o.settings.expCats.includes('Cash Advance')) o.settings.expCats.push('Cash Advance'); return o; }
 function save(){ localStorage.setItem(KEY, JSON.stringify(db)); }
 const money = n => { const v=r2(n); return (v<0?'-':'')+db.settings.cur+Math.abs(v).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}); };
 function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),1800); }
@@ -407,14 +408,17 @@ function renderDashboard(){
 
 // Sales
 $('#saleForm').addEventListener('submit', e => { e.preventDefault(); const f=e.target;
-  db.sales.push({id:uid(),date:f.date.value,category:f.category.value,desc:f.desc.value.trim(),qty:+f.qty.value,price:+f.price.value,method:f.method.value});
+  const row={id:uid(),date:f.date.value,category:f.category.value,desc:f.desc.value.trim(),qty:+f.qty.value,price:+f.price.value,method:f.method.value};
+  if(row.method==='__charge'){ const b=db.bookings.find(x=>x.id===f.booking.value); if(!b){ toast('Pick the guest to charge'); return; }
+    row.method='Charged to bill'; row.booking_id=b.id; row.pay_type='charge'; row.desc=(row.desc||row.category)+' – charged to '+b.guest; }
+  db.sales.push(row);
   save(); f.desc.value=''; f.qty.value=1; f.price.value=''; f.item.value=''; f.desc.focus(); toast('Sale added'); renderAll(); });
 function renderSales(){
   const list=db.sales.filter(s=>s.date===workDate);
   $('#salesTotal').textContent = list.length+' item(s) · '+money(sumSales(workDate));
   $('#salesTable').innerHTML = !list.length?'<div class="empty">No sales recorded for this date.</div>':
    `<table><thead><tr><th>Category</th><th>Description</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Total</th><th>Payment</th><th></th></tr></thead><tbody>${
-   list.map(s=>`<tr><td><span class="pill">${esc(s.category)}</span></td><td>${esc(s.desc)}${s.booking_id?' <span class="muted">(booking)</span>':''}</td><td class="num">${s.qty}</td><td class="num">${money(s.price)}</td><td class="num"><b>${money(saleTotal(s))}</b></td><td>${esc(s.method)}</td><td class="num"><button class="btn danger sm" data-del-sale="${s.id}">Delete</button></td></tr>`).join('')}</tbody></table>`;
+   list.map(s=>`<tr><td><span class="pill">${esc(s.category)}</span></td><td>${esc(s.desc)}${s.booking_id?` <span class="muted">(${isCharge(s)?'unpaid until check-out':'booking'})</span>`:''}</td><td class="num">${s.qty}</td><td class="num">${money(s.price)}</td><td class="num"><b>${money(saleTotal(s))}</b></td><td>${esc(s.method)}</td><td class="num"><button class="btn danger sm" data-del-sale="${s.id}">Delete</button></td></tr>`).join('')}</tbody></table>`;
 }
 
 // Expenses
@@ -575,11 +579,15 @@ function reportData(){
   const a=rFrom||workDate, b=rTo||a;
   const sales=db.sales.filter(s=>inRange(s.date,a,b)).sort((x,y)=>x.date.localeCompare(y.date));
   const exps=db.expenses.filter(s=>inRange(s.date,a,b)).sort((x,y)=>x.date.localeCompare(y.date));
-  return {a,b,sales,exps};
+  const settles=db.settlements.filter(s=>inRange(s.date,a,b)).sort((x,y)=>x.date.localeCompare(y.date));
+  return {a,b,sales,exps,settles};
 }
 function renderReport(){
   if(!rFrom){ rFrom=rTo=workDate; $('#rFrom').value=$('#rTo').value=workDate; }
-  const {a,b,sales,exps}=reportData();
+  const {a,b,sales,exps,settles}=reportData();
+  // Money actually received = sales not charged to a bill + payments of earlier charges
+  const recv=[...sales.filter(s=>!isCharge(s)).map(s=>({method:s.method,amt:saleTotal(s)})), ...settles.map(s=>({method:s.method,amt:+s.amount}))];
+  const recvTotal=r2(recv.reduce((t,x)=>t+x.amt,0)), chargedTotal=r2(sales.filter(isCharge).reduce((t,s)=>t+saleTotal(s),0));
   const ts=r2(sales.reduce((t,s)=>t+saleTotal(s),0)), te=r2(exps.reduce((t,x)=>t+(+x.amount),0)), net=r2(ts-te);
   const single=a===b;
   const tbl=(rows,head)=>`<table><thead><tr>${head}</tr></thead><tbody>${rows||'<tr><td colspan="9" class="empty">None</td></tr>'}</tbody></table>`;
@@ -594,10 +602,10 @@ function renderReport(){
     <div class="stat"><div class="k">Total sales</div><div class="v">${money(ts)}</div></div>
     <div class="stat"><div class="k">Total expenses</div><div class="v">${money(te)}</div></div>
     <div class="stat"><div class="k">Net income</div><div class="v ${net>=0?'pos':'neg'}">${money(net)}</div></div>
-    <div class="stat"><div class="k">Transactions</div><div class="v">${sales.length+exps.length}</div></div></div>
+    <div class="stat"><div class="k">Money received</div><div class="v">${money(recvTotal)}</div>${chargedTotal?`<div class="muted" style="font-size:12px">+ ${money(chargedTotal)} charged to guest bills</div>`:''}</div></div>
    <div class="two"><div><h3>Sales by category</h3>${catTbl(groupBy(sales,'category',saleTotal),ts)}</div>
    <div><h3>Expenses by category</h3>${catTbl(groupBy(exps,'category',x=>+x.amount),te)}</div></div>
-   <h3>Sales by payment method</h3>${tbl(groupBy(sales,'method',saleTotal).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="num">${money(v)}</td></tr>`).join(''),'<th>Method</th><th class="num">Amount</th>')}
+   <h3>Money received by payment method</h3>${tbl(groupBy(recv,'method',x=>x.amt).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="num">${money(v)}</td></tr>`).join('')+(recv.length?`<tr><td><b>Total received</b></td><td class="num"><b>${money(recvTotal)}</b></td></tr>`:'')+(chargedTotal?`<tr><td class="muted">Ordered on guest bills in this period (paid at check-out)</td><td class="num muted">${money(chargedTotal)}</td></tr>`:''),'<th>Method</th><th class="num">Amount</th>')}
    ${daily}
    <h3>Sales details</h3>${tbl(sales.map(s=>`<tr>${single?'':`<td>${s.date}</td>`}<td>${esc(s.category)}</td><td>${esc(s.desc)}</td><td class="num">${s.qty}</td><td class="num">${money(s.price)}</td><td class="num">${money(saleTotal(s))}</td><td>${esc(s.method)}</td></tr>`).join(''),`${single?'':'<th>Date</th>'}<th>Category</th><th>Description</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Total</th><th>Payment</th>`)}
    <h3>Expense details</h3>${tbl(exps.map(x=>`<tr>${single?'':`<td>${x.date}</td>`}<td>${esc(x.category)}</td><td>${esc(x.desc)}</td><td class="num">${money(x.amount)}</td><td>${esc(x.method)}</td></tr>`).join(''),`${single?'':'<th>Date</th>'}<th>Category</th><th>Description</th><th class="num">Amount</th><th>Paid via</th>`)}
@@ -605,9 +613,10 @@ function renderReport(){
 }
 $('#rPrint').onclick=()=>{ $('#tab-reports').classList.add('printing'); window.print(); $('#tab-reports').classList.remove('printing'); };
 $('#rCsv').onclick=()=>{
-  const {a,b,sales,exps}=reportData(); const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
+  const {a,b,sales,exps,settles}=reportData(); const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
   const rows=[['Type','Date','Category','Description','Qty','Unit price','Amount','Payment method']];
   sales.forEach(s=>rows.push(['Sale',s.date,s.category,s.desc,s.qty,s.price,saleTotal(s),s.method]));
+  settles.forEach(x=>rows.push(['Payment of guest charges (not a new sale)',x.date,'',x.desc,'','',x.amount,x.method]));
   exps.forEach(x=>rows.push(['Expense',x.date,x.category,x.desc,'','',x.amount,x.method]));
   download(`report_${a}_to_${b}.csv`, '\ufeff'+rows.map(r=>r.map(q).join(',')).join('\r\n'), 'text/csv');
 };
@@ -683,20 +692,38 @@ function upgradeSettings(st){
 // Apply a list of changes: ['put', table, row] or ['del', table, id]
 function commit(ops, msg){
   ops.forEach(([op,t,x])=>{ if(op==='put'){ const i=db[t].findIndex(r=>r.id===x.id); if(i>=0) db[t][i]=x; else db[t].push(x); }
-    else if(op==='del'){ db[t]=db[t].filter(r=>r.id!==x); if(t==='bookings') db.sales=db.sales.filter(r=>r.booking_id!==x); } });
+    else if(op==='del'){ db[t]=db[t].filter(r=>r.id!==x); if(t==='bookings'){ db.sales=db.sales.filter(r=>r.booking_id!==x); db.settlements=db.settlements.filter(r=>r.booking_id!==x); } } });
   save(); renderAll(); if(msg) toast(msg); return Promise.resolve(); }
 const bkForm=$('#bkForm'), splitForm=$('#splitForm');
 const PAYLBL={down:'Down payment',partial:'Partial payment',final:'Final payment'};
-function bkPayments(id){ return db.sales.filter(s=>s.booking_id===id).sort((a,b)=>a.date.localeCompare(b.date)); }
+// Charges = guest orders (food, laundry...) added to the bill; recorded as sales on the order day
+// with method "Charged to bill". Paying them later creates "settlements": money received, not new sales.
+const CHARGE_METHOD='Charged to bill';
+const isCharge = s => s.pay_type==='charge';
+function bkPayments(id){ return db.sales.filter(s=>s.booking_id===id && !isCharge(s)).sort((a,b)=>a.date.localeCompare(b.date)); }
+function bkCharges(id){ return db.sales.filter(s=>s.booking_id===id && isCharge(s)).sort((a,b)=>a.date.localeCompare(b.date)); }
+function bkSettles(id){ return db.settlements.filter(s=>s.booking_id===id).sort((a,b)=>a.date.localeCompare(b.date)); }
+function fillChargeBookings(){
+  const sel=$('#chargeBk'), v=sel.value;
+  const open=db.bookings.filter(b=>b.status!=='cancelled').sort((a,b)=>(b.checkin||'').localeCompare(a.checkin||''));
+  sel.innerHTML = open.length ? open.map(b=>`<option value="${b.id}">${esc(b.guest)} · ${esc(b.desc)}${b.checkin?' · '+b.checkin:''}</option>`).join('') : '<option value="">No active bookings. Add one in the Bookings tab.</option>';
+  if(open.some(b=>b.id===v)) sel.value=v;
+  $('#chargeWrap').classList.toggle('hidden', $('#saleMethod').value!=='__charge');
+}
+$('#saleMethod').addEventListener('change', e=>{ e.target.dataset.keep=e.target.value; fillChargeBookings(); });
 function bkStatus(b){
-  const paid=r2(bkPayments(b.id).reduce((t,s)=>t+saleTotal(s),0)), balance=r2(b.total-paid);
+  const roomPaid=r2(bkPayments(b.id).reduce((t,s)=>t+saleTotal(s),0));
+  const charges=r2(bkCharges(b.id).reduce((t,s)=>t+saleTotal(s),0));
+  const settled=r2(bkSettles(b.id).reduce((t,s)=>t+(+s.amount),0));
+  const bill=r2(b.total+charges), paid=r2(roomPaid+settled), balance=r2(bill-paid);
+  const roomBal=r2(b.total-roomPaid), chargeBal=r2(charges-settled);
   let code, label;
   if(b.status==='cancelled'){ code='cancelled'; label='Cancelled'; }
   else if(balance<=0){ code='paid'; label='Fully paid'; }
-  else if(paid>=b.dp_required && paid>0){ code='open'; label='Down payment paid'; }
+  else if(roomPaid>=b.dp_required && roomPaid>0){ code='open'; label='Down payment paid'; }
   else if(b.dp_required<=0){ code='open'; label='No down payment needed'; }
   else { code='open'; label='Awaiting down payment'; }
-  return {paid,balance,code,label};
+  return {paid,balance,code,label,roomPaid,charges,settled,bill,roomBal,chargeBal};
 }
 function bkPill(st){ const c={'Fully paid':'background:#e3f4ea;color:var(--good)','Cancelled':'background:#eee;color:#666','Awaiting down payment':'background:#fdecea;color:var(--bad)'}[st.label]||'';
   return `<span class="pill" style="${c}">${st.label}</span>`; }
@@ -756,16 +783,20 @@ function renderPayPanel(prefill){
   $('#paySummary').innerHTML=`<div style="font-size:16px"><b>${esc(b.guest)}</b> <span class="muted">${esc(b.contact||'')}</span> ${bkPill(st)}</div>
     <div class="muted" style="font-size:13px">${esc(b.desc)} · ${b.checkin?fmtDate(b.checkin):''}${b.checkout?' to '+fmtDate(b.checkout):''}</div>
     <div class="grid g4" style="margin-top:10px">
-      <div class="stat"><div class="k">Total</div><div class="v" style="font-size:18px">${money(b.total)}</div></div>
-      <div class="stat"><div class="k">Required down payment</div><div class="v" style="font-size:18px">${money(b.dp_required)}</div></div>
+      <div class="stat"><div class="k">Booking total</div><div class="v" style="font-size:18px">${money(b.total)}</div><div class="muted" style="font-size:12px">Down payment required ${money(b.dp_required)}</div></div>
+      <div class="stat"><div class="k">Charges (orders)</div><div class="v" style="font-size:18px">${money(st.charges)}</div><div class="muted" style="font-size:12px">Total bill ${money(st.bill)}</div></div>
       <div class="stat"><div class="k">Paid so far</div><div class="v" style="font-size:18px">${money(st.paid)}</div></div>
       <div class="stat"><div class="k">Balance</div><div class="v ${st.balance>0?'neg':'pos'}" style="font-size:18px">${money(st.balance)}</div></div></div>`;
   $('#splitSave').disabled = b.status==='cancelled' || st.balance<=0;
   $('#splitForm').style.display = (b.status==='cancelled'||st.balance<=0)?'none':'';
-  const pays=bkPayments(b.id);
-  $('#payHistory').innerHTML = !pays.length?'<div class="muted">No payments yet.</div>':`<h3 style="font-size:14px">Payments received</h3><table><thead><tr><th>Date</th><th>Type</th><th>Method</th><th>Details</th><th class="num">Amount</th><th></th></tr></thead><tbody>${
-    pays.map(s=>`<tr><td>${s.date}</td><td>${PAYLBL[s.pay_type]||'Payment'}</td><td>${esc(s.method)}</td><td class="muted" style="font-size:12px">${esc(s.desc)}</td><td class="num"><b>${money(saleTotal(s))}</b></td><td class="num"><button class="btn danger sm admin-only" data-del-sale="${s.id}">Delete</button></td></tr>`).join('')}</tbody>
-    <tfoot><tr><td colspan="4">Total paid</td><td class="num">${money(st.paid)}</td><td></td></tr></tfoot></table>`;
+  const chg=bkCharges(b.id);
+  const chargeHtml = !chg.length?'':`<h3 style="font-size:14px">Charges (orders added to the bill)</h3><table><thead><tr><th>Date</th><th>Category</th><th>Item</th><th class="num">Qty</th><th class="num">Amount</th><th></th></tr></thead><tbody>${
+    chg.map(s=>`<tr><td>${s.date}</td><td>${esc(s.category)}</td><td>${esc(s.desc)}</td><td class="num">${s.qty}</td><td class="num"><b>${money(saleTotal(s))}</b></td><td class="num"><button class="btn danger sm admin-only" data-del-sale="${s.id}">Delete</button></td></tr>`).join('')}</tbody>
+    <tfoot><tr><td colspan="4">Total charges</td><td class="num">${money(st.charges)}</td><td></td></tr></tfoot></table>`;
+  const pays=[...bkPayments(b.id).map(s=>({...s,kind:'sale',amt:saleTotal(s),lbl:PAYLBL[s.pay_type]||'Payment'})), ...bkSettles(b.id).map(s=>({...s,kind:'settle',amt:+s.amount,lbl:'Payment for charges'}))].sort((x,y)=>x.date.localeCompare(y.date));
+  $('#payHistory').innerHTML = chargeHtml + (!pays.length?'<div class="muted" style="margin-top:10px">No payments yet.</div>':`<h3 style="font-size:14px">Payments received</h3><table><thead><tr><th>Date</th><th>Type</th><th>Method</th><th>Details</th><th class="num">Amount</th><th></th></tr></thead><tbody>${
+    pays.map(s=>`<tr><td>${s.date}</td><td>${s.lbl}</td><td>${esc(s.method)}</td><td class="muted" style="font-size:12px">${esc(s.desc)}</td><td class="num"><b>${money(s.amt)}</b></td><td class="num"><button class="btn danger sm admin-only" ${s.kind==='sale'?'data-del-sale':'data-del-settle'}="${s.id}">Delete</button></td></tr>`).join('')}</tbody>
+    <tfoot><tr><td colspan="4">Total paid</td><td class="num">${money(st.paid)}</td><td></td></tr></tfoot></table>`);
   updateSplitTotals();
 }
 splitForm.addEventListener('submit', e=>{ e.preventDefault(); const b=db.bookings.find(x=>x.id===payBk); if(!b) return;
@@ -774,9 +805,17 @@ splitForm.addEventListener('submit', e=>{ e.preventDefault(); const b=db.booking
   if(!lines.length){ toast('Enter an amount'); return; }
   const sum=r2(lines.reduce((t,l)=>t+l.amount,0));
   if(sum>st.balance && !confirm(`This is ${money(sum-st.balance)} more than the balance of ${money(st.balance)}. Record it anyway?`)) return;
-  const type = st.paid+sum>=b.total ? 'final' : (st.paid<b.dp_required ? 'down' : 'partial');
+  const type = st.paid+sum>=st.bill ? 'final' : (st.roomPaid<b.dp_required ? 'down' : 'partial');
   const date=splitForm.date.value||workDate;
-  const ops=lines.map(l=>['put','sales',bkSaleRow(b,l.amount,l.method,date,type,l.ref)]);
+  // Pay the room/booking first, then the guest's charges. Anything extra goes to the room.
+  let roomLeft=Math.max(0,st.roomBal), chargeLeft=Math.max(0,st.chargeBal); const ops=[];
+  lines.forEach(l=>{ let amt=l.amount;
+    const toRoom=Math.min(amt,roomLeft); roomLeft=r2(roomLeft-toRoom); amt=r2(amt-toRoom);
+    const toCharges=Math.min(amt,chargeLeft); chargeLeft=r2(chargeLeft-toCharges); amt=r2(amt-toCharges);
+    const roomAmt=r2(toRoom+amt);
+    if(roomAmt>0) ops.push(['put','sales',bkSaleRow(b,roomAmt,l.method,date,type,l.ref)]);
+    if(toCharges>0) ops.push(['put','settlements',{id:uid(),date,booking_id:b.id,amount:r2(toCharges),method:l.method,desc:`Payment for charges – ${b.guest}${l.ref?' (ref '+l.ref+')':''}`}]);
+  });
   $('#splitRows').innerHTML=''; addSplitRow();
   commit(ops, lines.length>1?`Payment recorded (${lines.length} methods)`:'Payment recorded').then(()=>renderPayPanel(true));
 });
@@ -794,7 +833,7 @@ function renderBookings(){
   $('#bkTable').innerHTML = !rows.length?'<div class="empty">No bookings here.</div>':
    `<table><thead><tr><th>Guest</th><th>Stay / date</th><th>Item</th><th class="num">Total</th><th class="num">Paid</th><th class="num">Balance</th><th>Status</th><th></th></tr></thead><tbody>${
    rows.map(({b,st})=>`<tr><td><b>${esc(b.guest)}</b><div class="muted" style="font-size:12px">${esc(b.contact||'')}</div></td><td>${b.checkin||''}${b.checkout?' → '+b.checkout:''}</td><td>${esc(b.desc)}</td>
-     <td class="num">${money(b.total)}</td><td class="num">${money(st.paid)}</td><td class="num"><b class="${st.balance>0&&st.code!=='cancelled'?'neg':''}">${money(st.balance)}</b></td><td>${bkPill(st)}</td>
+     <td class="num">${money(st.bill)}${st.charges?`<div class="muted" style="font-size:11px">incl. ${money(st.charges)} charges</div>`:''}</td><td class="num">${money(st.paid)}</td><td class="num"><b class="${st.balance>0&&st.code!=='cancelled'?'neg':''}">${money(st.balance)}</b></td><td>${bkPill(st)}</td>
      <td class="num" style="white-space:nowrap"><button class="btn sm" data-pay-bk="${b.id}">${st.balance>0&&st.code!=='cancelled'?'Receive payment':'View'}</button>
      ${st.code==='open'?`<button class="btn ghost sm" data-cancel-bk="${b.id}">Cancel</button>`:''}
      <button class="btn danger sm admin-only" data-del-bk="${b.id}">Delete</button></td></tr>`).join('')}</tbody>
@@ -804,7 +843,9 @@ function renderBookings(){
 document.addEventListener('click', e=>{ const t=e.target;
   if(t.dataset.payBk) openPay(t.dataset.payBk);
   if(t.dataset.cancelBk){ const b=db.bookings.find(x=>x.id===t.dataset.cancelBk);
+    const stc=bkStatus(b); if(stc.chargeBal>0 && !confirm(`${b.guest} still has ${money(stc.chargeBal)} in unpaid charges. Cancel anyway?`)) return;
     if(confirm(`Cancel the booking of ${b.guest}? Payments already received (${money(bkStatus(b).paid)}) stay recorded as sales (e.g. a non-refundable down payment).`)) commit([['put','bookings',{...b,status:'cancelled'}]],'Booking cancelled'); }
+  if(t.dataset.delSettle && confirm('Delete this payment?')) commit([['del','settlements',t.dataset.delSettle]],'Payment deleted');
   if(t.dataset.delBk){ const b=db.bookings.find(x=>x.id===t.dataset.delBk);
     if(confirm(`Delete the booking of ${b.guest} AND its ${bkPayments(b.id).length} payment record(s)? Use Cancel instead if the guest paid and didn't show up.`)){ if(payBk===b.id) $('#payClose').click(); commit([['del','bookings',b.id]],'Booking deleted'); } }
 });
@@ -813,6 +854,7 @@ function renderAll(){
   $('#bizName').textContent=db.settings.biz; document.title=db.settings.biz+' · Sales & Expenses';
   fillSelect($('#saleCat'),db.settings.saleCats,true); fillSelect($('#expCat'),db.settings.expCats,true);
   $$('.payMethods').forEach(s=>fillSelect(s,db.settings.methods,true));
+  { const sm=$('#saleMethod'), keep=sm.dataset.keep; sm.add(new Option('Charge to guest bill (pay at check-out)','__charge')); if(keep==='__charge') sm.value='__charge'; fillChargeBookings(); }
   syncDates();
   renderDashboard(); renderSales(); renderBookings(); renderExpenses(); renderEmployees(); renderPayroll(); fillItemPickers(); renderItems(); renderReport(); renderSettings();
 }
