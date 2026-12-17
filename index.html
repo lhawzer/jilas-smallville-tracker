@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JILAs SmallVille · Sales &amp; Expenses</title>
+<link rel="icon" id="favicon">
+<style>
+  :root{
+    --bg:#f6f5f2; --card:#fff; --ink:#1f2328; --muted:#6b7280; --line:#e5e3de;
+    --brand:#1f4a2f; --brand-soft:#e6eee4; --gold:#b97a1b; --good:#1a7f4b; --bad:#b42318; --radius:10px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:15px}
+  header{background:var(--brand);color:#fff;padding:14px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  header h1{font-size:18px;margin:0;font-weight:600}
+  header .logo{width:54px;height:54px;border-radius:50%;background:#fff;object-fit:cover;border:2px solid rgba(255,255,255,.7)}
+  .brandline{display:flex;align-items:center;gap:12px}
+  header .sub{opacity:.8;font-size:13px}
+  nav{display:flex;gap:4px;flex-wrap:wrap;padding:10px 20px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+  nav button{border:0;background:none;padding:8px 14px;border-radius:8px;cursor:pointer;font-size:14px;color:var(--muted)}
+  nav button.active{background:var(--brand-soft);color:var(--brand);font-weight:600}
+  main{max-width:1100px;margin:0 auto;padding:20px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:18px}
+  .card h2{font-size:16px;margin:0 0 14px}
+  .grid{display:grid;gap:12px}
+  .g4{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+  .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;align-items:end}
+  label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:4px}
+  input,select{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);width:100%}
+  input:focus,select:focus{outline:2px solid var(--brand-soft);border-color:var(--brand)}
+  .btn{font:inherit;border:0;background:var(--brand);color:#fff;padding:9px 16px;border-radius:8px;cursor:pointer;font-weight:600}
+  .btn.ghost{background:#fff;color:var(--brand);border:1px solid var(--brand)}
+  .btn.danger{background:#fff;color:var(--bad);border:1px solid #f1c4c0}
+  .btn.sm{padding:4px 10px;font-size:13px;font-weight:500}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+  .stat .k{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  .stat .v{font-size:24px;font-weight:700;margin-top:6px;font-variant-numeric:tabular-nums}
+  .pos{color:var(--good)} .neg{color:var(--bad)}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  tfoot td{font-weight:700;border-top:2px solid var(--ink)}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .spacer{flex:1}
+  .muted{color:var(--muted)}
+  .empty{color:var(--muted);text-align:center;padding:18px}
+  .pill{display:inline-block;padding:2px 8px;border-radius:99px;background:var(--brand-soft);color:var(--brand);font-size:12px}
+  .bar{height:8px;background:var(--brand-soft);border-radius:4px;overflow:hidden}
+  .bar>i{display:block;height:100%;background:var(--brand)}
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:8px;opacity:0;transition:.2s;pointer-events:none}
+  .toast.show{opacity:1}
+  .hidden{display:none!important}
+  .payslip{border:1px dashed var(--line);border-radius:8px;padding:14px;background:#fcfbf9}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media(max-width:760px){.two{grid-template-columns:1fr}}
+  @media print{
+    header,nav,.noprint{display:none!important}
+    body{background:#fff}
+    main{padding:0;max-width:none}
+    .card{border:0;padding:0}
+    section:not(.printing){display:none!important}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brandline">
+    <img class="logo bizLogo" alt="">
+    <div>
+      <h1 id="bizName">JILAs SmallVille</h1>
+      <div class="sub">Daily Sales &amp; Expenses Monitoring</div>
+    </div>
+  </div>
+  <div class="spacer"></div>
+  <label style="color:#fff">Working date
+    <input type="date" id="workDate" style="width:170px">
+  </label>
+</header>
+<nav id="nav">
+  <button data-tab="dashboard" class="active">Dashboard</button>
+  <button data-tab="sales">Sales</button>
+  <button data-tab="expenses">Expenses</button>
+  <button data-tab="items">Price list</button>
+  <button data-tab="employees">Employees</button>
+  <button data-tab="payroll">Payroll</button>
+  <button data-tab="reports">Reports</button>
+  <button data-tab="settings">Settings</button>
+</nav>
+
+<main>
+<!-- DASHBOARD -->
+<section id="tab-dashboard">
+  <div class="grid g4" style="margin-bottom:18px">
+    <div class="stat"><div class="k">Sales today</div><div class="v" id="dSales">0</div></div>
+    <div class="stat"><div class="k">Expenses today</div><div class="v" id="dExp">0</div></div>
+    <div class="stat"><div class="k">Net today</div><div class="v" id="dNet">0</div></div>
+    <div class="stat"><div class="k">Net this month</div><div class="v" id="dMonth">0</div></div>
+  </div>
+  <div class="two">
+    <div class="card"><h2>Sales by category (today)</h2><div id="dSalesCat"></div></div>
+    <div class="card"><h2>Expenses by category (today)</h2><div id="dExpCat"></div></div>
+  </div>
+  <div class="card"><h2>Last 7 days</h2><div id="dWeek"></div></div>
+</section>
+
+<!-- SALES -->
+<section id="tab-sales" class="hidden">
+  <div class="card">
+    <h2>Add sale</h2>
+    <form id="saleForm" class="form">
+      <label style="grid-column:span 2">Item from price list<select name="item" class="itemPick" data-type="sale"></select></label>
+      <label>Date<input type="date" name="date" required></label>
+      <label>Category<select name="category" id="saleCat"></select></label>
+      <label style="grid-column:span 2">Description<input name="desc" placeholder="e.g. Room 3, 2 nights / Breakfast x2"></label>
+      <label>Qty<input type="number" name="qty" min="0" step="any" value="1" required></label>
+      <label>Unit price<input type="number" name="price" min="0" step="any" required></label>
+      <label>Payment<select name="method" class="payMethods"></select></label>
+      <button class="btn">Add sale</button>
+    </form>
+  </div>
+  <div class="card">
+    <div class="row"><h2 style="margin:0">Sales on <span class="dateLabel"></span></h2><div class="spacer"></div><span class="muted" id="salesTotal"></span></div>
+    <div id="salesTable" style="margin-top:12px"></div>
+  </div>
+</section>
+
+<!-- EXPENSES -->
+<section id="tab-expenses" class="hidden">
+  <div class="card">
+    <h2>Add expense</h2>
+    <form id="expForm" class="form">
+      <label style="grid-column:span 2">Item from price list<select name="item" class="itemPick" data-type="expense"></select></label>
+      <label>Date<input type="date" name="date" required></label>
+      <label>Category<select name="category" id="expCat"></select></label>
+      <label style="grid-column:span 2">Description<input name="desc" placeholder="e.g. Eggs, bread, coffee"></label>
+      <label>Amount<input type="number" name="amount" min="0" step="any" required></label>
+      <label>Paid via<select name="method" class="payMethods"></select></label>
+      <button class="btn">Add expense</button>
+    </form>
+  </div>
+  <div class="card">
+    <div class="row"><h2 style="margin:0">Expenses on <span class="dateLabel"></span></h2><div class="spacer"></div><span class="muted" id="expTotal"></span></div>
+    <div id="expTable" style="margin-top:12px"></div>
+  </div>
+</section>
+
+<!-- EMPLOYEES -->
+<section id="tab-items" class="hidden">
+  <div class="card">
+    <h2 id="itemFormTitle">Add item to price list</h2>
+    <form id="itemForm" class="form">
+      <input type="hidden" name="id">
+      <label>Used for<select name="type"><option value="sale">Sales (rooms, food, drinks, services)</option><option value="expense">Expenses (supplies, bills)</option></select></label>
+      <label>Category<select name="category"></select></label>
+      <label style="grid-column:span 2">Item name<input name="name" required placeholder="e.g. Room 1 – Deluxe (per night) / Tapsilog / Iced coffee"></label>
+      <label>Price<input type="number" name="price" min="0" step="any" required></label>
+      <div class="row"><button class="btn">Save item</button><button type="button" class="btn ghost hidden" id="itemCancel">Cancel</button></div>
+    </form>
+    <p class="muted" style="font-size:12px;margin:10px 0 0">Items you add here appear in the "Item from price list" dropdown on the Sales and Expenses tabs. Picking one fills in the category, description and price for you. Changing a price here doesn't change sales already recorded.</p>
+  </div>
+  <div class="card">
+    <div class="row"><h2 style="margin:0">Price list</h2><div class="spacer"></div><input id="itemSearch" placeholder="Search items…" style="max-width:240px"></div>
+    <div id="itemTable" style="margin-top:12px"></div>
+  </div>
+</section>
+
+<section id="tab-employees" class="hidden">
+  <div class="card">
+    <h2 id="empFormTitle">Add employee</h2>
+    <form id="empForm" class="form">
+      <input type="hidden" name="id">
+      <label>Full name<input name="name" required></label>
+      <label>Position<input name="position" placeholder="e.g. Housekeeper"></label>
+      <label>Pay basis<select name="basis"><option value="daily">Daily rate</option><option value="monthly">Monthly salary</option></select></label>
+      <label>Rate<input type="number" name="rate" min="0" step="any" required></label>
+      <label>SSS (per payroll)<input type="number" name="sss" min="0" step="any" value="0"></label>
+      <label>PhilHealth (per payroll)<input type="number" name="philhealth" min="0" step="any" value="0"></label>
+      <label>Pag-IBIG (per payroll)<input type="number" name="pagibig" min="0" step="any" value="0"></label>
+      <label>Tax withheld (per payroll)<input type="number" name="tax" min="0" step="any" value="0"></label>
+      <div class="row"><button class="btn">Save</button><button type="button" class="btn ghost hidden" id="empCancel">Cancel</button></div>
+    </form>
+    <p class="muted" style="font-size:12px;margin:10px 0 0">Government contributions are entered as fixed amounts per payroll so you can follow the current SSS / PhilHealth / Pag-IBIG tables. Leave at 0 if not applicable.</p>
+  </div>
+  <div class="card"><h2>Employees</h2><div id="empTable"></div></div>
+</section>
+
+<!-- PAYROLL -->
+<section id="tab-payroll" class="hidden">
+  <div class="two">
+    <div class="card">
+      <h2>Compute salary</h2>
+      <form id="payForm" class="form" style="grid-template-columns:1fr 1fr">
+        <label style="grid-column:span 2">Employee<select name="emp" id="payEmp" required></select></label>
+        <label>Period start<input type="date" name="start" required></label>
+        <label>Period end<input type="date" name="end" required></label>
+        <label id="daysWrap">Days worked<input type="number" name="days" min="0" step="any" value="0"></label>
+        <label id="cutWrap">Portion of month<select name="portion"><option value="0.5">Half month (15th / 30th)</option><option value="1">Full month</option></select></label>
+        <label>Overtime hours<input type="number" name="ot" min="0" step="any" value="0"></label>
+        <label>OT rate (x hourly)<input type="number" name="otRate" min="0" step="any" value="1.25"></label>
+        <label>Holiday / extra pay<input type="number" name="holiday" min="0" step="any" value="0"></label>
+        <label>Allowances<input type="number" name="allow" min="0" step="any" value="0"></label>
+        <label>Cash advance deduction<input type="number" name="advance" min="0" step="any" value="0"><span id="advHint" style="font-size:11px"></span></label>
+        <label>Absences / late deduction<input type="number" name="absent" min="0" step="any" value="0"></label>
+        <label>Other deductions<input type="number" name="otherDed" min="0" step="any" value="0"></label>
+        <label>Pay date<input type="date" name="paydate" required></label>
+        <label style="grid-column:span 2;flex-direction:row;align-items:center;gap:8px;color:var(--ink)"><input type="checkbox" name="toExpense" checked style="width:auto"> Record net pay as a "Salaries" expense on the pay date</label>
+        <button class="btn" style="grid-column:span 2">Save payroll</button>
+      </form>
+    </div>
+    <div class="card">
+      <h2>Payslip preview</h2>
+      <div id="payPreview" class="payslip"></div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Cash advances</h2>
+    <form id="advForm" class="form">
+      <label>Employee<select name="emp" required></select></label>
+      <label>Date given<input type="date" name="date" required></label>
+      <label>Amount<input type="number" name="amount" min="0.01" step="any" required></label>
+      <label>Deduct per payroll<input type="number" name="installment" min="0" step="any" value="0" title="0 = deduct the whole amount on the next payroll"></label>
+      <label>Paid via<select name="method" class="payMethods"></select></label>
+      <label>Note<input name="note" placeholder="optional"></label>
+      <button class="btn">Record advance</button>
+    </form>
+    <label style="flex-direction:row;align-items:center;gap:8px;color:var(--ink);margin-top:10px;font-size:13px"><input type="checkbox" id="advToExpense" checked style="width:auto"> Also record it as a "Cash Advance" expense on the date given (the cash left the drawer)</label>
+    <p class="muted" style="font-size:12px;margin:6px 0 0">"Deduct per payroll" = 0 takes the whole balance on the next payroll. Otherwise it's taken in installments until fully paid. The amount is filled in automatically when you compute that employee's salary, and you can still change it.</p>
+    <div id="advSummary" style="margin-top:14px"></div>
+    <div id="advTable" style="margin-top:14px"></div>
+  </div>
+  <div class="card"><h2>Payroll history</h2><div id="payTable"></div></div>
+</section>
+
+<!-- REPORTS -->
+<section id="tab-reports" class="hidden">
+  <div class="card noprint">
+    <div class="row">
+      <label>From<input type="date" id="rFrom"></label>
+      <label>To<input type="date" id="rTo"></label>
+      <button class="btn ghost sm" id="rToday">Today</button>
+      <button class="btn ghost sm" id="rWeek">This week</button>
+      <button class="btn ghost sm" id="rMonth">This month</button>
+      <div class="spacer"></div>
+      <button class="btn ghost" id="rCsv">Export CSV</button>
+      <button class="btn" id="rPrint">Print / Save PDF</button>
+    </div>
+  </div>
+  <div class="card" id="reportBody"></div>
+</section>
+
+<!-- SETTINGS -->
+<section id="tab-settings" class="hidden">
+  <div class="card">
+    <h2>Business</h2>
+    <form id="setForm" class="form">
+      <label>Business name<input name="biz"></label>
+      <label>Currency symbol<input name="cur" maxlength="4"></label>
+      <label style="grid-column:1/-1">Sales categories (comma separated)<input name="saleCats"></label>
+      <label style="grid-column:1/-1">Expense categories (comma separated)<input name="expCats"></label>
+      <label style="grid-column:1/-1">Payment methods (comma separated)<input name="methods"></label>
+      <button class="btn">Save settings</button>
+    </form>
+  </div>
+  <div class="card">
+    <h2>Backup &amp; restore</h2>
+    <p class="muted">Data is saved in this browser on this device. Download a backup regularly, and restore it on another device if needed.</p>
+    <div class="row">
+      <button class="btn ghost" id="backupBtn">Download backup</button>
+      <label class="btn ghost" style="flex-direction:row;color:var(--brand)">Restore backup<input type="file" id="restoreFile" accept=".json" class="hidden"></label>
+      <div class="spacer"></div>
+      <button class="btn danger" id="resetBtn">Erase all data</button>
+    </div>
+  </div>
+</section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+// Business logo (embedded so it works offline and in printed reports/payslips)
+const LOGO = "data:image/jpeg;base64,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";
+document.querySelectorAll('.bizLogo').forEach(i=>i.src=LOGO);
+document.getElementById('favicon').href=LOGO;
+const DEFAULT_BIZ='JILAs SmallVille';
+const KEY = 'bnb-tracker-v1';
+const today = () => toISO(new Date());
+function toISO(d){ const z=n=>String(n).padStart(2,'0'); return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}`; }
+function parseISO(s){ const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d); }
+const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const r2 = n => Math.round((+n||0)*100)/100;
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const defaults = {
+  settings:{ biz:DEFAULT_BIZ, cur:'₱',
+    saleCats:['Room','Breakfast','Food & Drinks','Laundry','Tours / Transport','Other'],
+    expCats:['Food Supplies','Housekeeping Supplies','Utilities','Repairs & Maintenance','Salaries','Cash Advance','Rent','Transportation','Other'],
+    methods:['Cash','GCash','Card','Bank Transfer'] },
+  sales:[], expenses:[], employees:[], payroll:[], advances:[], items:[]
+};
+let db = load();
+function load(){ try{ const d=JSON.parse(localStorage.getItem(KEY)); if(d&&d.settings) return upgrade(d); }catch(e){} return structuredClone(defaults); }
+function upgrade(d){ const o={...structuredClone(defaults),...d}; if(!o.settings.biz||['My B&B','Jila SmallVille'].includes(o.settings.biz)) o.settings.biz=DEFAULT_BIZ; o.advances=o.advances||[]; o.items=o.items||[]; if(!o.settings.expCats.includes('Cash Advance')) o.settings.expCats.push('Cash Advance'); return o; }
+function save(){ localStorage.setItem(KEY, JSON.stringify(db)); }
+const money = n => { const v=r2(n); return (v<0?'-':'')+db.settings.cur+Math.abs(v).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}); };
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),1800); }
+
+let workDate = today();
+$('#workDate').value = workDate;
+$('#workDate').addEventListener('change', e => { workDate = e.target.value || today(); syncDates(); renderAll(); });
+function syncDates(){
+  $$('.dateLabel').forEach(el=>el.textContent=fmtDate(workDate));
+  $('#saleForm').date.value = workDate; $('#expForm').date.value = workDate;
+}
+const fmtDate = s => parseISO(s).toLocaleDateString(undefined,{weekday:'short',year:'numeric',month:'short',day:'numeric'});
+
+// Tabs
+$('#nav').addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b) return;
+  $$('#nav button').forEach(x=>x.classList.toggle('active',x===b));
+  $$('main>section').forEach(s=>s.classList.toggle('hidden', s.id!=='tab-'+b.dataset.tab));
+  renderAll();
+});
+
+// Helpers for totals
+const saleTotal = s => r2(s.qty*s.price);
+const inRange = (d,a,b) => d>=a && d<=b;
+function sumSales(a,b=a){ return r2(db.sales.filter(s=>inRange(s.date,a,b)).reduce((t,s)=>t+saleTotal(s),0)); }
+function sumExp(a,b=a){ return r2(db.expenses.filter(x=>inRange(x.date,a,b)).reduce((t,x)=>t+(+x.amount),0)); }
+function groupBy(list,key,val){ const m={}; list.forEach(i=>{ m[i[key]]=r2((m[i[key]]||0)+val(i)); }); return Object.entries(m).sort((a,b)=>b[1]-a[1]); }
+function barList(entries){
+  if(!entries.length) return '<div class="empty">Nothing recorded.</div>';
+  const max = Math.max(...entries.map(e=>e[1]))||1;
+  return entries.map(([k,v])=>`<div style="margin-bottom:10px"><div class="row" style="font-size:14px"><span>${esc(k)}</span><span class="spacer"></span><b style="font-variant-numeric:tabular-nums">${money(v)}</b></div><div class="bar"><i style="width:${v/max*100}%"></i></div></div>`).join('');
+}
+function fillSelect(sel, items, keep){ const v=sel.value; sel.innerHTML = items.map(i=>`<option>${esc(i)}</option>`).join(''); if(keep&&items.includes(v)) sel.value=v; }
+
+// Dashboard
+function renderDashboard(){
+  const s=sumSales(workDate), e=sumExp(workDate), n=r2(s-e);
+  $('#dSales').textContent=money(s); $('#dExp').textContent=money(e);
+  $('#dNet').textContent=money(n); $('#dNet').className='v '+(n>=0?'pos':'neg');
+  const d=parseISO(workDate); const ms=toISO(new Date(d.getFullYear(),d.getMonth(),1)), me=toISO(new Date(d.getFullYear(),d.getMonth()+1,0));
+  const mn=r2(sumSales(ms,me)-sumExp(ms,me)); $('#dMonth').textContent=money(mn); $('#dMonth').className='v '+(mn>=0?'pos':'neg');
+  $('#dSalesCat').innerHTML = barList(groupBy(db.sales.filter(x=>x.date===workDate),'category',saleTotal));
+  $('#dExpCat').innerHTML = barList(groupBy(db.expenses.filter(x=>x.date===workDate),'category',x=>+x.amount));
+  let rows=''; let ts=0,te=0;
+  for(let i=6;i>=0;i--){ const dd=new Date(d); dd.setDate(d.getDate()-i); const k=toISO(dd); const a=sumSales(k), b=sumExp(k); ts+=a; te+=b;
+    rows+=`<tr><td>${fmtDate(k)}</td><td class="num">${money(a)}</td><td class="num">${money(b)}</td><td class="num ${a-b>=0?'pos':'neg'}">${money(a-b)}</td></tr>`; }
+  $('#dWeek').innerHTML=`<table><thead><tr><th>Date</th><th class="num">Sales</th><th class="num">Expenses</th><th class="num">Net</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td>Total</td><td class="num">${money(ts)}</td><td class="num">${money(te)}</td><td class="num">${money(ts-te)}</td></tr></tfoot></table>`;
+}
+
+// Sales
+$('#saleForm').addEventListener('submit', e => { e.preventDefault(); const f=e.target;
+  db.sales.push({id:uid(),date:f.date.value,category:f.category.value,desc:f.desc.value.trim(),qty:+f.qty.value,price:+f.price.value,method:f.method.value});
+  save(); f.desc.value=''; f.qty.value=1; f.price.value=''; f.item.value=''; f.desc.focus(); toast('Sale added'); renderAll(); });
+function renderSales(){
+  const list=db.sales.filter(s=>s.date===workDate);
+  $('#salesTotal').textContent = list.length+' item(s) · '+money(sumSales(workDate));
+  $('#salesTable').innerHTML = !list.length?'<div class="empty">No sales recorded for this date.</div>':
+   `<table><thead><tr><th>Category</th><th>Description</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Total</th><th>Payment</th><th></th></tr></thead><tbody>${
+   list.map(s=>`<tr><td><span class="pill">${esc(s.category)}</span></td><td>${esc(s.desc)}</td><td class="num">${s.qty}</td><td class="num">${money(s.price)}</td><td class="num"><b>${money(saleTotal(s))}</b></td><td>${esc(s.method)}</td><td class="num"><button class="btn danger sm" data-del-sale="${s.id}">Delete</button></td></tr>`).join('')}</tbody></table>`;
+}
+
+// Expenses
+$('#expForm').addEventListener('submit', e => { e.preventDefault(); const f=e.target;
+  db.expenses.push({id:uid(),date:f.date.value,category:f.category.value,desc:f.desc.value.trim(),amount:+f.amount.value,method:f.method.value});
+  save(); f.desc.value=''; f.amount.value=''; f.item.value=''; f.desc.focus(); toast('Expense added'); renderAll(); });
+function renderExpenses(){
+  const list=db.expenses.filter(s=>s.date===workDate);
+  $('#expTotal').textContent = list.length+' item(s) · '+money(sumExp(workDate));
+  $('#expTable').innerHTML = !list.length?'<div class="empty">No expenses recorded for this date.</div>':
+   `<table><thead><tr><th>Category</th><th>Description</th><th class="num">Amount</th><th>Paid via</th><th></th></tr></thead><tbody>${
+   list.map(x=>`<tr><td><span class="pill">${esc(x.category)}</span></td><td>${esc(x.desc)}${x.payrollId?' <span class="muted">(payroll)</span>':''}${x.advanceId?' <span class="muted">(cash advance)</span>':''}</td><td class="num"><b>${money(x.amount)}</b></td><td>${esc(x.method)}</td><td class="num"><button class="btn danger sm" data-del-exp="${x.id}">Delete</button></td></tr>`).join('')}</tbody></table>`;
+}
+
+document.addEventListener('click', e => {
+  const t=e.target;
+  if(t.dataset.delSale && confirm('Delete this sale?')){ db.sales=db.sales.filter(s=>s.id!==t.dataset.delSale); save(); renderAll(); }
+  if(t.dataset.delExp && confirm('Delete this expense?')){ db.expenses=db.expenses.filter(s=>s.id!==t.dataset.delExp); save(); renderAll(); }
+  if(t.dataset.editEmp){ editEmp(t.dataset.editEmp); }
+  if(t.dataset.editItem){ editItem(t.dataset.editItem); }
+  if(t.dataset.delItem && confirm('Remove this item from the price list? Past sales are not affected.')){ db.items=db.items.filter(x=>x.id!==t.dataset.delItem); save(); renderAll(); }
+  if(t.dataset.delEmp && confirm('Remove this employee? Their past payroll records are kept.')){ db.employees=db.employees.filter(s=>s.id!==t.dataset.delEmp); save(); renderAll(); }
+  if(t.dataset.delPay && confirm('Delete this payroll record (and its linked expense)?')){ db.payroll=db.payroll.filter(p=>p.id!==t.dataset.delPay); db.expenses=db.expenses.filter(x=>x.payrollId!==t.dataset.delPay); save(); renderAll(); }
+  if(t.dataset.delAdv){ const a=db.advances.find(x=>x.id===t.dataset.delAdv); const st=advanceStatus(a.empId).items.find(x=>x.id===a.id);
+    if(confirm(st&&st.paid>0?`Part of this advance (${money(st.paid)}) was already deducted from payroll. Delete it anyway? The deductions already made stay on the old payslips.`:'Delete this cash advance (and its linked expense)?')){
+      db.advances=db.advances.filter(x=>x.id!==a.id); db.expenses=db.expenses.filter(x=>x.advanceId!==a.id); save(); renderAll(); } }
+  if(t.dataset.viewPay){ const p=db.payroll.find(p=>p.id===t.dataset.viewPay); printPayslip(p); }
+});
+
+// Employees
+$('#empForm').addEventListener('submit', e => { e.preventDefault(); const f=e.target;
+  const rec={id:f.id.value||uid(),name:f.name.value.trim(),position:f.position.value.trim(),basis:f.basis.value,rate:+f.rate.value,
+    sss:+f.sss.value||0,philhealth:+f.philhealth.value||0,pagibig:+f.pagibig.value||0,tax:+f.tax.value||0};
+  const i=db.employees.findIndex(x=>x.id===rec.id); if(i>=0) db.employees[i]=rec; else db.employees.push(rec);
+  save(); resetEmpForm(); toast('Employee saved'); renderAll(); });
+function resetEmpForm(){ const f=$('#empForm'); f.reset(); f.id.value=''; $('#empFormTitle').textContent='Add employee'; $('#empCancel').classList.add('hidden'); }
+$('#empCancel').addEventListener('click', resetEmpForm);
+function editEmp(id){ const x=db.employees.find(e=>e.id===id); const f=$('#empForm'); for(const k of ['id','name','position','basis','rate','sss','philhealth','pagibig','tax']) f[k].value=x[k];
+  $('#empFormTitle').textContent='Edit employee'; $('#empCancel').classList.remove('hidden'); f.name.focus(); }
+function renderEmployees(){
+  $('#empTable').innerHTML = !db.employees.length?'<div class="empty">No employees yet.</div>':
+  `<table><thead><tr><th>Name</th><th>Position</th><th>Pay basis</th><th class="num">Rate</th><th class="num">Gov't + tax / payroll</th><th class="num">Cash advance balance</th><th></th></tr></thead><tbody>${
+  db.employees.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.position)}</td><td>${x.basis==='daily'?'Daily':'Monthly'}</td><td class="num">${money(x.rate)}</td><td class="num">${money(x.sss+x.philhealth+x.pagibig+x.tax)}</td><td class="num">${(b=>b>0?`<b class="neg">${money(b)}</b>`:money(0))(advanceStatus(x.id).balance)}</td><td class="num"><button class="btn ghost sm" data-edit-emp="${x.id}">Edit</button> <button class="btn danger sm" data-del-emp="${x.id}">Remove</button></td></tr>`).join('')}</tbody></table>`;
+}
+
+// Cash advances: balance = advances given - "Cash advance" deductions already made in payroll.
+// Deductions pay off the oldest advance first.
+function advanceStatus(empId){
+  const advs=db.advances.filter(a=>a.empId===empId).sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
+  let deducted=r2(db.payroll.filter(p=>p.empId===empId).reduce((t,p)=>t+(+(p.ded&&p.ded['Cash advance'])||0),0));
+  const totalGiven=r2(advs.reduce((t,a)=>t+a.amount,0));
+  let next=0;
+  const items=advs.map(a=>{ const paid=r2(Math.min(a.amount,deducted)); deducted=r2(deducted-paid); const remaining=r2(a.amount-paid);
+    if(remaining>0) next+=a.installment>0?Math.min(a.installment,remaining):remaining;
+    return {...a,paid,remaining}; });
+  const totalDeducted=r2(totalGiven-items.reduce((t,a)=>t+a.remaining,0));
+  return {items,totalGiven,totalDeducted,balance:r2(items.reduce((t,a)=>t+a.remaining,0)),next:r2(next),overpaid:r2(deducted)};
+}
+const advForm=$('#advForm');
+advForm.addEventListener('submit', e=>{ e.preventDefault(); const f=e.target; const emp=db.employees.find(x=>x.id===f.emp.value); if(!emp) return;
+  const a={id:uid(),empId:emp.id,name:emp.name,date:f.date.value,amount:r2(+f.amount.value),installment:r2(+f.installment.value||0),method:f.method.value,note:f.note.value.trim()};
+  db.advances.push(a);
+  if($('#advToExpense').checked) db.expenses.push({id:uid(),date:a.date,category:'Cash Advance',desc:`Cash advance: ${a.name}${a.note?' ('+a.note+')':''}`,amount:a.amount,method:a.method,advanceId:a.id});
+  save(); f.amount.value=''; f.note.value=''; f.installment.value=0; toast('Cash advance recorded'); renderAll(); });
+function renderAdvances(){
+  const v=advForm.emp.value; advForm.emp.innerHTML=db.employees.map(e=>`<option value="${e.id}">${esc(e.name)}</option>`).join(''); if(db.employees.some(e=>e.id===v)) advForm.emp.value=v;
+  advForm.date.value = advForm.date.value || workDate;
+  const rows=db.employees.map(e=>({e,st:advanceStatus(e.id)})).filter(x=>x.st.totalGiven>0);
+  $('#advSummary').innerHTML = !rows.length?'<div class="empty">No cash advances yet.</div>':
+   `<table><thead><tr><th>Employee</th><th class="num">Total advanced</th><th class="num">Deducted so far</th><th class="num">Balance</th><th class="num">Next payroll deduction</th></tr></thead><tbody>${
+   rows.map(({e,st})=>`<tr><td>${esc(e.name)}</td><td class="num">${money(st.totalGiven)}</td><td class="num">${money(st.totalDeducted)}</td><td class="num"><b class="${st.balance>0?'neg':''}">${money(st.balance)}</b></td><td class="num">${money(st.next)}</td></tr>`).join('')}</tbody></table>`;
+  const all=db.employees.flatMap(e=>advanceStatus(e.id).items).sort((a,b)=>b.date.localeCompare(a.date));
+  $('#advTable').innerHTML = !all.length?'':`<h3 style="font-size:14px">All advances</h3><table><thead><tr><th>Date</th><th>Employee</th><th>Note</th><th class="num">Amount</th><th class="num">Per payroll</th><th class="num">Remaining</th><th>Status</th><th></th></tr></thead><tbody>${
+   all.map(a=>`<tr><td>${a.date}</td><td>${esc(a.name)}</td><td>${esc(a.note)}</td><td class="num">${money(a.amount)}</td><td class="num">${a.installment>0?money(a.installment):'Full'}</td><td class="num">${money(a.remaining)}</td><td>${a.remaining<=0?'<span class="pill" style="background:#e3f4ea;color:var(--good)">Paid</span>':a.paid>0?'<span class="pill">Paying</span>':'<span class="pill">Unpaid</span>'}</td><td class="num"><button class="btn danger sm" data-del-adv="${a.id}">Delete</button></td></tr>`).join('')}</tbody></table>`;
+}
+
+// Payroll
+const payForm=$('#payForm');
+function computePay(){
+  const f=payForm; const emp=db.employees.find(e=>e.id===f.emp.value); if(!emp) return null;
+  const daily = emp.basis==='daily'? emp.rate : r2(emp.rate*12/261); // 261 working days/yr (5-day week) for monthly-paid
+  const hourly = daily/8;
+  const basic = emp.basis==='daily'? r2(emp.rate*(+f.days.value||0)) : r2(emp.rate*(+f.portion.value));
+  const ot = r2(hourly*(+f.ot.value||0)*(+f.otRate.value||0));
+  const holiday=+f.holiday.value||0, allow=+f.allow.value||0;
+  const gross = r2(basic+ot+holiday+allow);
+  const ded = {SSS:emp.sss,PhilHealth:emp.philhealth,'Pag-IBIG':emp.pagibig,'Withholding tax':emp.tax,
+    'Cash advance':+f.advance.value||0,'Absences / late':+f.absent.value||0,'Other deductions':+f.otherDed.value||0};
+  const totalDed = r2(Object.values(ded).reduce((a,b)=>a+b,0));
+  return {emp, empId:emp.id, name:emp.name, position:emp.position, basis:emp.basis, rate:emp.rate,
+    start:f.start.value, end:f.end.value, paydate:f.paydate.value, days:+f.days.value||0, portion:+f.portion.value,
+    otHours:+f.ot.value||0, otRate:+f.otRate.value||0, basic, ot, holiday, allow, gross, ded, totalDed, net:r2(gross-totalDed),
+    advBalanceAfter: Math.max(0, r2(advanceStatus(emp.id).balance-(+f.advance.value||0)))};
+}
+function payslipHTML(p){
+  const line=(k,v,b)=>`<tr><td>${k}</td><td class="num">${b?'<b>':''}${money(v)}${b?'</b>':''}</td></tr>`;
+  return `<div style="display:flex;gap:10px;align-items:center;margin-bottom:4px"><img src="${LOGO}" alt="" style="width:48px;height:48px;border-radius:50%"><div style="font-weight:700;font-size:16px">${esc(db.settings.biz)}</div></div><div class="muted" style="font-size:13px;margin-bottom:10px">Payslip · ${p.start?fmtDate(p.start):'—'} to ${p.end?fmtDate(p.end):'—'}</div>
+  <div><b>${esc(p.name)}</b> <span class="muted">${esc(p.position||'')}</span></div>
+  <div class="muted" style="font-size:13px;margin-bottom:8px">${p.basis==='daily'?`${money(p.rate)}/day × ${p.days} day(s)`:`${money(p.rate)}/month × ${p.portion===1?'full month':'half month'}`}</div>
+  <table><tbody>${line('Basic pay',p.basic)}${p.ot?line(`Overtime (${p.otHours} h × ${p.otRate})`,p.ot):''}${p.holiday?line('Holiday / extra pay',p.holiday):''}${p.allow?line('Allowances',p.allow):''}${line('Gross pay',p.gross,1)}
+  ${Object.entries(p.ded).filter(([,v])=>v).map(([k,v])=>line('Less: '+k,-v)).join('')}${line('Total deductions',-p.totalDed,1)}</tbody>
+  <tfoot><tr><td>NET PAY</td><td class="num">${money(p.net)}</td></tr></tfoot></table>
+  ${p.ded['Cash advance']||p.advBalanceAfter?`<div style="font-size:13px;margin-top:8px">Cash advance balance after this pay: <b>${money(p.advBalanceAfter||0)}</b></div>`:''}
+  ${p.net<0?'<div class="neg" style="font-size:13px;margin-top:6px">Deductions are more than gross pay. Lower the cash advance deduction.</div>':''}
+  <div class="muted" style="font-size:12px;margin-top:8px">Pay date: ${p.paydate?fmtDate(p.paydate):'—'}</div>`;
+}
+function autoFillAdvance(){
+  const emp=db.employees.find(e=>e.id===payForm.emp.value); if(!emp){ $('#advHint').textContent=''; return; }
+  const st=advanceStatus(emp.id); const key=emp.id+'|'+st.balance+'|'+st.next;
+  if(payForm._advKey!==key){ payForm.advance.value=st.next; payForm._advKey=key; }
+  $('#advHint').innerHTML = st.balance>0?`<span class="neg">Balance ${money(st.balance)}</span> · auto-deduct ${money(st.next)}`:'<span class="muted">No cash advance balance</span>';
+}
+function updatePayForm(){
+  const emp=db.employees.find(e=>e.id===payForm.emp.value);
+  $('#daysWrap').classList.toggle('hidden', !!emp && emp.basis!=='daily');
+  $('#cutWrap').classList.toggle('hidden', !emp || emp.basis!=='monthly');
+  const p=computePay(); $('#payPreview').innerHTML = p?payslipHTML(p):'<div class="empty">Add an employee first (Employees tab).</div>';
+}
+payForm.addEventListener('input', updatePayForm);
+payForm.addEventListener('submit', e => { e.preventDefault(); const p=computePay(); if(!p) return;
+  if(p.end<p.start){ toast('Period end is before start'); return; }
+  const bal=advanceStatus(p.empId).balance;
+  if(p.ded['Cash advance']>bal && !confirm(`The cash advance deduction (${money(p.ded['Cash advance'])}) is more than the balance (${money(bal)}). Save anyway?`)) return;
+  if(p.net<0 && !confirm('Net pay is negative. Save anyway?')) return;
+  delete p.emp; p.id=uid(); db.payroll.push(p);
+  if(payForm.toExpense.checked && p.net>0) db.expenses.push({id:uid(),date:p.paydate,category:'Salaries',desc:`Salary: ${p.name} (${p.start} to ${p.end})`,amount:p.net,method:'Cash',payrollId:p.id});
+  save(); toast('Payroll saved'); renderAll(); });
+function renderPayroll(){
+  fillSelect(payForm.emp, [], false);
+  payForm.emp.innerHTML = db.employees.map(e=>`<option value="${e.id}">${esc(e.name)}</option>`).join('');
+  if(payForm._last && db.employees.some(e=>e.id===payForm._last)) payForm.emp.value=payForm._last;
+  if(!payForm.start.value){ const d=parseISO(workDate); const first=d.getDate()<=15; 
+    payForm.start.value=toISO(new Date(d.getFullYear(),d.getMonth(),first?1:16));
+    payForm.end.value=toISO(first?new Date(d.getFullYear(),d.getMonth(),15):new Date(d.getFullYear(),d.getMonth()+1,0));
+    payForm.paydate.value=payForm.end.value; }
+  autoFillAdvance(); updatePayForm(); renderAdvances();
+  const list=[...db.payroll].sort((a,b)=>b.paydate.localeCompare(a.paydate));
+  $('#payTable').innerHTML = !list.length?'<div class="empty">No payroll records yet.</div>':
+  `<table><thead><tr><th>Pay date</th><th>Employee</th><th>Period</th><th class="num">Gross</th><th class="num">Deductions</th><th class="num">Net</th><th></th></tr></thead><tbody>${
+  list.map(p=>`<tr><td>${p.paydate}</td><td>${esc(p.name)}</td><td>${p.start} – ${p.end}</td><td class="num">${money(p.gross)}</td><td class="num">${money(p.totalDed)}</td><td class="num"><b>${money(p.net)}</b></td><td class="num"><button class="btn ghost sm" data-view-pay="${p.id}">Payslip</button> <button class="btn danger sm" data-del-pay="${p.id}">Delete</button></td></tr>`).join('')}</tbody></table>`;
+}
+payForm.emp.addEventListener('change', ()=>{ payForm._last=payForm.emp.value; autoFillAdvance(); updatePayForm(); });
+function printPayslip(p){
+  const w=window.open('','_blank'); if(!w){ toast('Allow pop-ups to print payslips'); return; }
+  w.document.write(`<html><head><title>Payslip ${esc(p.name)}</title><style>body{font-family:system-ui,sans-serif;max-width:420px;margin:30px auto;font-size:14px}table{width:100%;border-collapse:collapse}td{padding:5px 0;border-bottom:1px solid #eee}.num{text-align:right}.muted{color:#666}tfoot td{font-weight:700;border-top:2px solid #000}</style></head><body>${payslipHTML(p)}<p style="margin-top:40px">Received by: ______________________</p><script>print()<\/script></body></html>`);
+  w.document.close();
+}
+
+// Reports
+let rFrom=null, rTo=null;
+function setRange(a,b){ rFrom=a; rTo=b; $('#rFrom').value=a; $('#rTo').value=b; renderReport(); }
+$('#rFrom').addEventListener('change',e=>{rFrom=e.target.value; renderReport();});
+$('#rTo').addEventListener('change',e=>{rTo=e.target.value; renderReport();});
+$('#rToday').onclick=()=>setRange(workDate,workDate);
+$('#rWeek').onclick=()=>{ const d=parseISO(workDate); const s=new Date(d); s.setDate(d.getDate()-((d.getDay()+6)%7)); const e=new Date(s); e.setDate(s.getDate()+6); setRange(toISO(s),toISO(e)); };
+$('#rMonth').onclick=()=>{ const d=parseISO(workDate); setRange(toISO(new Date(d.getFullYear(),d.getMonth(),1)),toISO(new Date(d.getFullYear(),d.getMonth()+1,0))); };
+function reportData(){
+  const a=rFrom||workDate, b=rTo||a;
+  const sales=db.sales.filter(s=>inRange(s.date,a,b)).sort((x,y)=>x.date.localeCompare(y.date));
+  const exps=db.expenses.filter(s=>inRange(s.date,a,b)).sort((x,y)=>x.date.localeCompare(y.date));
+  return {a,b,sales,exps};
+}
+function renderReport(){
+  if(!rFrom){ rFrom=rTo=workDate; $('#rFrom').value=$('#rTo').value=workDate; }
+  const {a,b,sales,exps}=reportData();
+  const ts=r2(sales.reduce((t,s)=>t+saleTotal(s),0)), te=r2(exps.reduce((t,x)=>t+(+x.amount),0)), net=r2(ts-te);
+  const single=a===b;
+  const tbl=(rows,head)=>`<table><thead><tr>${head}</tr></thead><tbody>${rows||'<tr><td colspan="9" class="empty">None</td></tr>'}</tbody></table>`;
+  const catTbl=(entries,total)=>tbl(entries.map(([k,v])=>`<tr><td>${esc(k)}</td><td class="num">${money(v)}</td><td class="num muted">${total?Math.round(v/total*100):0}%</td></tr>`).join(''),'<th>Category</th><th class="num">Amount</th><th class="num">Share</th>');
+  let daily='';
+  if(!single){ const rows=[]; for(let d=parseISO(a); toISO(d)<=b; d.setDate(d.getDate()+1)){ const k=toISO(d); const s=sumSales(k), e=sumExp(k); if(s||e) rows.push(`<tr><td>${fmtDate(k)}</td><td class="num">${money(s)}</td><td class="num">${money(e)}</td><td class="num">${money(s-e)}</td></tr>`); }
+    daily=`<h3>Day-by-day</h3>`+tbl(rows.join(''),'<th>Date</th><th class="num">Sales</th><th class="num">Expenses</th><th class="num">Net</th>'); }
+  $('#reportBody').innerHTML=`
+   <div style="margin-bottom:14px;display:flex;gap:14px;align-items:center"><img src="${LOGO}" alt="" style="width:72px;height:72px;border-radius:50%"><div><div style="font-size:20px;font-weight:700">${esc(db.settings.biz)}</div>
+   <div class="muted">${single?'Daily Sales &amp; Expenses Report':'Sales &amp; Expenses Report'} · ${single?fmtDate(a):fmtDate(a)+' to '+fmtDate(b)}</div></div></div>
+   <div class="grid g4" style="margin-bottom:16px">
+    <div class="stat"><div class="k">Total sales</div><div class="v">${money(ts)}</div></div>
+    <div class="stat"><div class="k">Total expenses</div><div class="v">${money(te)}</div></div>
+    <div class="stat"><div class="k">Net income</div><div class="v ${net>=0?'pos':'neg'}">${money(net)}</div></div>
+    <div class="stat"><div class="k">Transactions</div><div class="v">${sales.length+exps.length}</div></div></div>
+   <div class="two"><div><h3>Sales by category</h3>${catTbl(groupBy(sales,'category',saleTotal),ts)}</div>
+   <div><h3>Expenses by category</h3>${catTbl(groupBy(exps,'category',x=>+x.amount),te)}</div></div>
+   <h3>Sales by payment method</h3>${tbl(groupBy(sales,'method',saleTotal).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="num">${money(v)}</td></tr>`).join(''),'<th>Method</th><th class="num">Amount</th>')}
+   ${daily}
+   <h3>Sales details</h3>${tbl(sales.map(s=>`<tr>${single?'':`<td>${s.date}</td>`}<td>${esc(s.category)}</td><td>${esc(s.desc)}</td><td class="num">${s.qty}</td><td class="num">${money(s.price)}</td><td class="num">${money(saleTotal(s))}</td><td>${esc(s.method)}</td></tr>`).join(''),`${single?'':'<th>Date</th>'}<th>Category</th><th>Description</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Total</th><th>Payment</th>`)}
+   <h3>Expense details</h3>${tbl(exps.map(x=>`<tr>${single?'':`<td>${x.date}</td>`}<td>${esc(x.category)}</td><td>${esc(x.desc)}</td><td class="num">${money(x.amount)}</td><td>${esc(x.method)}</td></tr>`).join(''),`${single?'':'<th>Date</th>'}<th>Category</th><th>Description</th><th class="num">Amount</th><th>Paid via</th>`)}
+   <div class="row" style="margin-top:40px;gap:60px"><div>Prepared by: ____________________</div><div>Checked by: ____________________</div></div>`;
+}
+$('#rPrint').onclick=()=>{ $('#tab-reports').classList.add('printing'); window.print(); $('#tab-reports').classList.remove('printing'); };
+$('#rCsv').onclick=()=>{
+  const {a,b,sales,exps}=reportData(); const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
+  const rows=[['Type','Date','Category','Description','Qty','Unit price','Amount','Payment method']];
+  sales.forEach(s=>rows.push(['Sale',s.date,s.category,s.desc,s.qty,s.price,saleTotal(s),s.method]));
+  exps.forEach(x=>rows.push(['Expense',x.date,x.category,x.desc,'','',x.amount,x.method]));
+  download(`report_${a}_to_${b}.csv`, '\ufeff'+rows.map(r=>r.map(q).join(',')).join('\r\n'), 'text/csv');
+};
+function download(name, text, type){ const u=URL.createObjectURL(new Blob([text],{type})); const l=document.createElement('a'); l.href=u; l.download=name; l.click(); setTimeout(()=>URL.revokeObjectURL(u),1000); }
+
+// Settings
+const setForm=$('#setForm');
+function renderSettings(){ const s=db.settings; setForm.biz.value=s.biz; setForm.cur.value=s.cur; setForm.saleCats.value=s.saleCats.join(', '); setForm.expCats.value=s.expCats.join(', '); setForm.methods.value=s.methods.join(', '); }
+const splitList = v => [...new Set(v.split(',').map(x=>x.trim()).filter(Boolean))];
+setForm.addEventListener('submit', e => { e.preventDefault();
+  db.settings={biz:setForm.biz.value.trim()||DEFAULT_BIZ,cur:setForm.cur.value||'₱',saleCats:splitList(setForm.saleCats.value),expCats:splitList(setForm.expCats.value),methods:splitList(setForm.methods.value)};
+  ['Salaries','Cash Advance'].forEach(c=>{ if(!db.settings.expCats.includes(c)) db.settings.expCats.push(c); });
+  ['saleCats','expCats','methods'].forEach(k=>{ if(!db.settings[k].length) db.settings[k]=[...defaults.settings[k]]; });
+  save(); toast('Settings saved'); renderAll(); });
+$('#backupBtn').onclick=()=>download(`bnb-backup-${today()}.json`, JSON.stringify(db,null,2), 'application/json');
+$('#restoreFile').onchange=e=>{ const f=e.target.files[0]; if(!f) return; const rd=new FileReader();
+  rd.onload=()=>{ try{ const d=JSON.parse(rd.result); if(!d.settings||!Array.isArray(d.sales)) throw 0; if(!confirm('Replace all current data with this backup?')) return; db=upgrade(d); save(); toast('Backup restored'); renderAll(); }catch(_){ toast('Not a valid backup file'); } e.target.value=''; };
+  rd.readAsText(f); };
+$('#resetBtn').onclick=()=>{ if(confirm('Erase ALL sales, expenses, employees and payroll? Download a backup first. This cannot be undone.')){ db=structuredClone(defaults); save(); renderAll(); toast('All data erased'); } };
+
+// Price list
+const itemForm=$('#itemForm');
+function itemCats(type){ return type==='expense'?db.settings.expCats:db.settings.saleCats; }
+function fillItemCats(keep){ const f=itemForm; const v=keep||f.category.value; const cats=[...itemCats(f.type.value)]; if(keep&&!cats.includes(keep)) cats.push(keep);
+  f.category.innerHTML=cats.map(c=>`<option>${esc(c)}</option>`).join(''); if(cats.includes(v)) f.category.value=v; }
+itemForm.type.addEventListener('change',()=>fillItemCats());
+itemForm.addEventListener('submit', e=>{ e.preventDefault(); const f=e.target;
+  const name=f.name.value.trim(); if(!name) return;
+  const rec={id:f.id.value||uid(),type:f.type.value,category:f.category.value,name,price:r2(+f.price.value)};
+  if(db.items.some(x=>x.id!==rec.id&&x.type===rec.type&&x.name.toLowerCase()===name.toLowerCase())){ toast('An item with that name already exists'); return; }
+  const i=db.items.findIndex(x=>x.id===rec.id); if(i>=0) db.items[i]=rec; else db.items.push(rec);
+  save(); const keepType=f.type.value, keepCat=f.category.value; resetItemForm(); f.type.value=keepType; fillItemCats(keepCat); f.name.focus(); toast('Item saved'); renderAll(); });
+function resetItemForm(){ const f=itemForm; f.reset(); f.id.value=''; $('#itemFormTitle').textContent='Add item to price list'; $('#itemCancel').classList.add('hidden'); fillItemCats(); }
+$('#itemCancel').addEventListener('click', resetItemForm);
+function editItem(id){ const x=db.items.find(i=>i.id===id); const f=itemForm; f.id.value=x.id; f.type.value=x.type; fillItemCats(x.category); f.category.value=x.category; f.name.value=x.name; f.price.value=x.price;
+  $('#itemFormTitle').textContent='Edit item'; $('#itemCancel').classList.remove('hidden'); f.name.focus(); window.scrollTo(0,0); }
+$('#itemSearch').addEventListener('input', renderItems);
+function renderItems(){
+  if(!itemForm.category.options.length) fillItemCats();
+  const q=$('#itemSearch').value.trim().toLowerCase();
+  const list=db.items.filter(x=>!q||(x.name+' '+x.category).toLowerCase().includes(q));
+  const block=(type,title)=>{ const rows=list.filter(x=>x.type===type).sort((a,b)=>a.category.localeCompare(b.category)||a.name.localeCompare(b.name));
+    if(!rows.length) return '';
+    return `<h3 style="font-size:14px;margin:14px 0 6px">${title}</h3><table><thead><tr><th>Category</th><th>Item</th><th class="num">Price</th><th></th></tr></thead><tbody>${
+      rows.map(x=>`<tr><td><span class="pill">${esc(x.category)}</span></td><td>${esc(x.name)}</td><td class="num"><b>${money(x.price)}</b></td><td class="num"><button class="btn ghost sm" data-edit-item="${x.id}">Edit</button> <button class="btn danger sm" data-del-item="${x.id}">Remove</button></td></tr>`).join('')}</tbody></table>`; };
+  const html=block('sale','For sales')+block('expense','For expenses');
+  $('#itemTable').innerHTML = html || `<div class="empty">${db.items.length?'No items match your search.':'No items yet. Add your rooms, meals, drinks and other things you sell, with their prices.'}</div>`;
+}
+function fillItemPickers(){
+  $$('.itemPick').forEach(sel=>{ const type=sel.dataset.type; const v=sel.value;
+    const items=db.items.filter(x=>x.type===type).sort((a,b)=>a.category.localeCompare(b.category)||a.name.localeCompare(b.name));
+    const groups={}; items.forEach(x=>(groups[x.category]=groups[x.category]||[]).push(x));
+    sel.innerHTML=`<option value="">${items.length?'— Type it in manually, or pick an item —':'— No items yet (add them in the Price list tab) —'}</option>`+
+      Object.entries(groups).map(([c,xs])=>`<optgroup label="${esc(c)}">${xs.map(x=>`<option value="${x.id}">${esc(x.name)} · ${money(x.price)}</option>`).join('')}</optgroup>`).join('');
+    if(items.some(x=>x.id===v)) sel.value=v; });
+}
+function applyItem(form, priceField){
+  const it=db.items.find(x=>x.id===form.item.value); if(!it) return;
+  const sel=form.category; if(![...sel.options].some(o=>o.value===it.category)) sel.add(new Option(it.category,it.category));
+  sel.value=it.category; form.desc.value=it.name; form[priceField].value=it.price;
+  (form.qty||form[priceField]).focus(); (form.qty||form[priceField]).select();
+}
+$('#saleForm').item.addEventListener('change', ()=>applyItem($('#saleForm'),'price'));
+$('#expForm').item.addEventListener('change', ()=>applyItem($('#expForm'),'amount'));
+
+function renderAll(){
+  $('#bizName').textContent=db.settings.biz; document.title=db.settings.biz+' · Sales & Expenses';
+  fillSelect($('#saleCat'),db.settings.saleCats,true); fillSelect($('#expCat'),db.settings.expCats,true);
+  $$('.payMethods').forEach(s=>fillSelect(s,db.settings.methods,true));
+  syncDates();
+  renderDashboard(); renderSales(); renderExpenses(); renderEmployees(); renderPayroll(); fillItemPickers(); renderItems(); renderReport(); renderSettings();
+}
+renderAll();
+})();
+</script>
+</body>
+</html>
